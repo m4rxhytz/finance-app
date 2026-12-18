@@ -8,6 +8,9 @@
 -keep class org.apache.cordova.** { *; }
 -keep class androidx.core.content.FileProvider { *; }
 -keep class androidx.webkit.** { *; }
+-keep class * extends androidx.work.Worker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
 -keepattributes *Annotation*
 -keepattributes Signature
 -dontwarn org.apache.cordova.**

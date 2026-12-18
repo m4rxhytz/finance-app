@@ -1,0 +1,356 @@
+package com.finanzasve.app;
+
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import androidx.annotation.NonNull;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+public class RatesSyncWorker extends Worker {
+    public static final String PREFS_NAME = "finance_rates_prefs";
+    public static final String KEY_NOTIF_ENABLED = "notificationsEnabled";
+    public static final String KEY_NOTIF_ASKED = "notif_perm_asked";
+    public static final String CHANNEL_ID = "finance_rates_channel";
+    public static final int NOTIFICATION_ID = 3001;
+    private static final String UNIQUE_WORK_NAME = "finance_rates_6h";
+
+    public static class RateSnapshot {
+        public double bcvUsd;
+        public double bcvEur;
+        public double usdtBinance;
+        public double usdtBybit;
+        public double paralelo;
+        public double brechaPct;
+        public String updatedAt;
+        public boolean fetchedLive;
+    }
+
+    public RatesSyncWorker(@NonNull Context context, @NonNull WorkerParameters params) {
+        super(context, params);
+    }
+
+    public static void schedulePeriodic(Context ctx) {
+        Constraints constraints = new Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build();
+
+        PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(
+            RatesSyncWorker.class,
+            6,
+            TimeUnit.HOURS
+        )
+            .setConstraints(constraints)
+            .build();
+
+        WorkManager.getInstance(ctx.getApplicationContext()).enqueueUniquePeriodicWork(
+            UNIQUE_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            req
+        );
+    }
+
+    public static void setNotificationsEnabled(Context ctx, boolean enabled) {
+        ctx.getApplicationContext()
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_NOTIF_ENABLED, enabled)
+            .apply();
+    }
+
+    public static boolean areNotificationsEnabled(Context ctx) {
+        return ctx.getApplicationContext()
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_NOTIF_ENABLED, true);
+    }
+
+    private static String httpGet(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("User-Agent", "FinanceApp/3.0");
+            if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                return null;
+            }
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8)
+            )) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    sb.append(line);
+                }
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static String nowIsoUtc() {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+        sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return sdf.format(new Date());
+    }
+
+    private static double readDouble(SharedPreferences prefs, String key, double def) {
+        try {
+            return Double.parseDouble(prefs.getString(key, String.valueOf(def)));
+        } catch (Exception e) {
+            return def;
+        }
+    }
+
+    public static RateSnapshot getSavedSnapshot(Context ctx) {
+        SharedPreferences prefs = ctx.getApplicationContext()
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        RateSnapshot snap = new RateSnapshot();
+        snap.bcvUsd = readDouble(prefs, "bcvUsd", 0);
+        snap.bcvEur = readDouble(prefs, "bcvEur", 0);
+        snap.usdtBinance = readDouble(prefs, "usdtBinance", 0);
+        snap.usdtBybit = readDouble(prefs, "usdtBybit", 0);
+        snap.paralelo = readDouble(prefs, "paralelo", 0);
+        snap.brechaPct = readDouble(prefs, "brechaPct", 0);
+        snap.updatedAt = prefs.getString("updatedAt", "");
+        snap.fetchedLive = false;
+        return snap;
+    }
+
+    public static RateSnapshot fetchAndSaveRates(Context ctx) {
+        RateSnapshot prev = getSavedSnapshot(ctx);
+        double bcvUsd = 0;
+        double bcvEur = 0;
+        double usdtBinance = 0;
+        double usdtBybit = 0;
+        double paralelo = 0;
+        double brechaPct = 0;
+        boolean anyLive = false;
+
+        // 1. DolarAPI dolares (USD BCV + Paralelo)
+        String dolaresJson = httpGet("https://ve.dolarapi.com/v1/dolares");
+        if (dolaresJson != null) {
+            try {
+                JSONArray arr = new JSONArray(dolaresJson);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject obj = arr.optJSONObject(i);
+                    if (obj == null) continue;
+                    String fuente = obj.optString("fuente", "");
+                    double prom = obj.optDouble("promedio", 0);
+                    if (prom > 0) {
+                        if ("oficial".equalsIgnoreCase(fuente)) {
+                            bcvUsd = prom;
+                            anyLive = true;
+                        } else if ("paralelo".equalsIgnoreCase(fuente)) {
+                            paralelo = prom;
+                            anyLive = true;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // 2. DolarAPI euros oficial (with /v1/euros fallback)
+        String euroJson = httpGet("https://ve.dolarapi.com/v1/euros/oficial");
+        if (euroJson != null) {
+            try {
+                JSONObject obj = new JSONObject(euroJson);
+                double prom = obj.optDouble("promedio", 0);
+                if (prom > 0) {
+                    bcvEur = prom;
+                    anyLive = true;
+                }
+            } catch (Exception ignored) {}
+        }
+        if (bcvEur <= 0) {
+            String eurosListJson = httpGet("https://ve.dolarapi.com/v1/euros");
+            if (eurosListJson != null) {
+                try {
+                    JSONArray arr = new JSONArray(eurosListJson);
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject obj = arr.optJSONObject(i);
+                        if (obj == null) continue;
+                        if ("oficial".equalsIgnoreCase(obj.optString("fuente", ""))) {
+                            double prom = obj.optDouble("promedio", 0);
+                            if (prom > 0) {
+                                bcvEur = prom;
+                                anyLive = true;
+                            }
+                            break;
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+
+        // 3. USDT.com.ve (Binance, Bybit, BCV fallback, brecha)
+        String usdtJson = httpGet("https://www.usdt.com.ve/api/v1/rates/current");
+        if (usdtJson != null) {
+            try {
+                JSONObject root = new JSONObject(usdtJson);
+                JSONObject data = root.optJSONObject("data");
+                if (data != null) {
+                    JSONObject binance = data.optJSONObject("binance");
+                    if (binance != null && binance.optDouble("buy_rate", 0) > 0) {
+                        usdtBinance = binance.optDouble("buy_rate", 0);
+                        anyLive = true;
+                    }
+                    JSONObject bybit = data.optJSONObject("bybit");
+                    if (bybit != null && bybit.optDouble("buy_rate", 0) > 0) {
+                        usdtBybit = bybit.optDouble("buy_rate", 0);
+                        anyLive = true;
+                    }
+                    JSONObject bcv = data.optJSONObject("bcv");
+                    if (bcvUsd <= 0 && bcv != null && bcv.optDouble("rate", 0) > 0) {
+                        bcvUsd = bcv.optDouble("rate", 0);
+                        anyLive = true;
+                    }
+                    if (data.has("brecha_pct") && !data.isNull("brecha_pct")) {
+                        brechaPct = data.optDouble("brecha_pct", 0);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // Preserve last known value for any rate that could not be refreshed
+        RateSnapshot out = new RateSnapshot();
+        out.bcvUsd = bcvUsd > 0 ? bcvUsd : prev.bcvUsd;
+        out.bcvEur = bcvEur > 0 ? bcvEur : prev.bcvEur;
+        out.usdtBinance = usdtBinance > 0 ? usdtBinance : (paralelo > 0 ? paralelo : prev.usdtBinance);
+        out.usdtBybit = usdtBybit > 0 ? usdtBybit : (prev.usdtBybit > 0 ? prev.usdtBybit : out.usdtBinance);
+        out.paralelo = paralelo > 0 ? paralelo : (prev.paralelo > 0 ? prev.paralelo : out.usdtBinance);
+        if (brechaPct > 0) {
+            out.brechaPct = brechaPct;
+        } else if (out.bcvUsd > 0 && out.usdtBinance > 0) {
+            out.brechaPct = ((out.usdtBinance - out.bcvUsd) / out.bcvUsd) * 100.0;
+        } else {
+            out.brechaPct = prev.brechaPct;
+        }
+        out.updatedAt = anyLive ? nowIsoUtc() : prev.updatedAt;
+        out.fetchedLive = anyLive;
+
+        if (anyLive) {
+            ctx.getApplicationContext()
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString("bcvUsd", String.valueOf(out.bcvUsd))
+                .putString("bcvEur", String.valueOf(out.bcvEur))
+                .putString("usdtBinance", String.valueOf(out.usdtBinance))
+                .putString("usdtBybit", String.valueOf(out.usdtBybit))
+                .putString("paralelo", String.valueOf(out.paralelo))
+                .putString("brechaPct", String.valueOf(out.brechaPct))
+                .putString("updatedAt", out.updatedAt)
+                .apply();
+        }
+        return out;
+    }
+
+    private static String formatVe(double val) {
+        if (val <= 0 || Double.isNaN(val) || Double.isInfinite(val)) return "—";
+        DecimalFormatSymbols sym = new DecimalFormatSymbols(Locale.US);
+        sym.setGroupingSeparator('.');
+        sym.setDecimalSeparator(',');
+        DecimalFormat df = new DecimalFormat("#,##0.00", sym);
+        return "Bs. " + df.format(val);
+    }
+
+    private static void ensureChannel(Context ctx) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            if (nm == null) return;
+            NotificationChannel existing = nm.getNotificationChannel(CHANNEL_ID);
+            if (existing == null) {
+                NotificationChannel ch = new NotificationChannel(
+                    CHANNEL_ID,
+                    "Actualización de tasas",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                );
+                ch.setDescription("Aviso cada 6 horas con el Euro, Dólar y USDT actualizados.");
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
+    public static boolean postRateNotification(Context ctx, RateSnapshot snap) {
+        if (!areNotificationsEnabled(ctx)) return false;
+        if (snap == null || (snap.bcvUsd <= 0 && snap.bcvEur <= 0 && snap.usdtBinance <= 0)) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+        }
+
+        ensureChannel(ctx);
+
+        String body = "EUR: " + formatVe(snap.bcvEur)
+            + " · USD: " + formatVe(snap.bcvUsd)
+            + " · USDT: " + formatVe(snap.usdtBinance);
+
+        Intent openIntent = new Intent(ctx, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            piFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pi = PendingIntent.getActivity(ctx, 0, openIntent, piFlags);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Finance: tasa actualizada")
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(pi);
+
+        NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, builder.build());
+        return true;
+    }
+
+    @NonNull
+    @Override
+    public Result doWork() {
+        Context ctx = getApplicationContext();
+        RateSnapshot snap = fetchAndSaveRates(ctx);
+        if (snap.fetchedLive && areNotificationsEnabled(ctx)) {
+            postRateNotification(ctx, snap);
+        }
+        return Result.success();
+    }
+}

@@ -22,6 +22,12 @@ import {
 import { closeActiveDialog, showToast } from '@/components/DialogHost';
 import { DEFAULT_FALLBACK_RATES, fetchLiveRatesClient } from '@/lib/rates';
 import { checkForAppUpdate, type UpdateCheckResult } from '@/lib/app-updater';
+import {
+  configureNativeRatesSync,
+  getNativeCachedRates,
+} from '@/lib/rates-sync-native';
+
+const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 import type {
   Account,
   AppSettings,
@@ -219,6 +225,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.palette = settings.colorPalette || 'graphite';
   }, [settings.colorPalette]);
 
+  const mergeNativeRatesIntoDb = useCallback(async () => {
+    try {
+      const snap = await getNativeCachedRates();
+      if (!snap || !snap.hasData || !snap.updatedAt) return false;
+      const existing = await db.ratesCache.get('latest');
+      const existingMs = existing?.updatedAt ? Date.parse(existing.updatedAt) : 0;
+      const snapMs = Date.parse(snap.updatedAt);
+      if (Number.isFinite(snapMs) && snapMs > existingMs) {
+        await db.ratesCache.put({
+          id: 'latest',
+          bcvUsd: snap.bcvUsd || existing?.bcvUsd || DEFAULT_FALLBACK_RATES.bcvUsd,
+          bcvEur: snap.bcvEur || existing?.bcvEur || DEFAULT_FALLBACK_RATES.bcvEur,
+          usdtBinance:
+            snap.usdtBinance || existing?.usdtBinance || DEFAULT_FALLBACK_RATES.usdtBinance,
+          usdtBybit:
+            snap.usdtBybit || existing?.usdtBybit || DEFAULT_FALLBACK_RATES.usdtBybit,
+          paralelo: snap.paralelo || existing?.paralelo || DEFAULT_FALLBACK_RATES.paralelo,
+          brechaPct: snap.brechaPct || existing?.brechaPct || DEFAULT_FALLBACK_RATES.brechaPct,
+          customUsd: existing?.customUsd ?? null,
+          updatedAt: snap.updatedAt,
+          isFallback: false,
+        });
+        await db.ratesHistory.put({
+          date: snap.updatedAt.slice(0, 10) || getTodayIsoDate(),
+          bcvUsd: snap.bcvUsd || existing?.bcvUsd || DEFAULT_FALLBACK_RATES.bcvUsd,
+          bcvEur: snap.bcvEur || existing?.bcvEur || DEFAULT_FALLBACK_RATES.bcvEur,
+          usdtBinance:
+            snap.usdtBinance || existing?.usdtBinance || DEFAULT_FALLBACK_RATES.usdtBinance,
+          paralelo: snap.paralelo || existing?.paralelo || DEFAULT_FALLBACK_RATES.paralelo,
+          updatedAt: snap.updatedAt,
+        });
+        return true;
+      }
+    } catch {
+      // Ignore native cache merge failures
+    }
+    return false;
+  }, []);
+
   const refreshRates = useCallback(async () => {
     if (ratesFetchingRef.current) return;
     ratesFetchingRef.current = true;
@@ -226,25 +271,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const live = await fetchLiveRatesClient();
       const existing = await db.ratesCache.get('latest');
-      if (!live.isFallback || !existing) {
+      // Always preserve the last known live data if offline/fallback
+      if (!live.isFallback) {
         await db.ratesCache.put({
           id: 'latest',
           ...live,
           customUsd: existing?.customUsd ?? null,
         });
-        if (!live.isFallback) {
-          await db.ratesHistory.put({
-            date: getTodayIsoDate(),
-            bcvUsd: live.bcvUsd,
-            bcvEur: live.bcvEur,
-            usdtBinance: live.usdtBinance,
-            paralelo: live.paralelo,
-            updatedAt: live.updatedAt,
-          });
-        }
+        await db.ratesHistory.put({
+          date: getTodayIsoDate(),
+          bcvUsd: live.bcvUsd,
+          bcvEur: live.bcvEur,
+          usdtBinance: live.usdtBinance,
+          paralelo: live.paralelo,
+          updatedAt: live.updatedAt,
+        });
+      } else if (!existing) {
+        await db.ratesCache.put({
+          id: 'latest',
+          ...live,
+          customUsd: null,
+        });
       }
     } catch {
-      // Offline: keep cached rates silently
+      // Offline: keep last saved rates intact
     } finally {
       ratesFetchingRef.current = false;
       setRatesLoading(false);
@@ -265,29 +315,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
+    configureNativeRatesSync(settings.notificationsEnabled ?? true);
+  }, [ready, settings.notificationsEnabled]);
+
+  useEffect(() => {
     if (ready) {
-      refreshRates();
+      (async () => {
+        await mergeNativeRatesIntoDb();
+        const cached = await db.ratesCache.get('latest');
+        const lastMs = cached?.updatedAt ? Date.parse(cached.updatedAt) : 0;
+        const stale =
+          !cached ||
+          cached.isFallback ||
+          !Number.isFinite(lastMs) ||
+          Date.now() - lastMs >= SIX_HOURS_MS;
+        if (stale) {
+          refreshRates();
+        }
+      })();
       runDueScheduled();
       const scheduledTimer = window.setInterval(() => {
         runDueScheduled();
       }, 15_000);
       const ratesTimer = window.setInterval(() => {
         refreshRates();
-      }, 15 * 60 * 1000);
+      }, SIX_HOURS_MS);
       return () => {
         window.clearInterval(scheduledTimer);
         window.clearInterval(ratesTimer);
       };
     }
-  }, [ready, refreshRates, runDueScheduled]);
+  }, [ready, mergeNativeRatesIntoDb, refreshRates, runDueScheduled]);
 
   useEffect(() => {
     if (!ready || typeof document === 'undefined') return;
-    const maybeRefreshRates = () => {
-      const lastDay = rates.updatedAt ? rates.updatedAt.slice(0, 10) : '';
-      const lastMs = rates.updatedAt ? Date.parse(rates.updatedAt) : 0;
-      const stale = !Number.isFinite(lastMs) || Date.now() - lastMs > 10 * 60 * 1000;
-      if (rates.isFallback || lastDay !== getTodayIsoDate() || stale) {
+    const maybeRefreshRates = async () => {
+      await mergeNativeRatesIntoDb();
+      const cached = await db.ratesCache.get('latest');
+      const lastMs = cached?.updatedAt ? Date.parse(cached.updatedAt) : 0;
+      const stale =
+        !cached ||
+        cached.isFallback ||
+        !Number.isFinite(lastMs) ||
+        Date.now() - lastMs >= SIX_HOURS_MS;
+      if (stale) {
         refreshRates();
       }
     };
@@ -301,7 +373,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       maybeRefreshRates();
     };
     const onOnline = () => {
-      refreshRates();
+      maybeRefreshRates();
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onFocus);
@@ -311,7 +383,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onOnline);
     };
-  }, [ready, rates.isFallback, rates.updatedAt, refreshRates, runDueScheduled]);
+  }, [ready, mergeNativeRatesIntoDb, refreshRates, runDueScheduled]);
 
   const updateSettings = useCallback(async (patch: Partial<AppSettings>) => {
     const current = (await db.settings.get('main')) ?? DEFAULT_SETTINGS;

@@ -699,7 +699,7 @@ export default function CalculadoraPage() {
                 <span className="font-bold truncate">
                   {rates.isFallback
                     ? 'Modo sin conexión'
-                    : 'Actualización automática activa'}
+                    : 'Actualización automática cada 6 h'}
                 </span>
               </div>
               <span className="shrink-0 text-[11px] font-medium tabular-nums opacity-85">

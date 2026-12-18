@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '2.0';
+const FALLBACK_VERSION = '3.0';
 
 export interface DownloadProgressEvent {
   percent: number;

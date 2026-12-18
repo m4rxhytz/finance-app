@@ -39,6 +39,10 @@ import {
   resetAllData,
 } from '@/lib/db';
 import { saveTextFile } from '@/lib/file-export';
+import {
+  requestNativeNotificationPermission,
+  syncNowAndNotifyNative,
+} from '@/lib/rates-sync-native';
 import type { ColorPalette, Currency, RatePreference } from '@/types/finance';
 
 const COLOR_PALETTES: Array<{
@@ -518,7 +522,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finance v2.0 · Modo Local
+        Finance v3.0 · Modo Local
       </div>
 
       {/* Focused Sub-Panel Modal */}
@@ -784,22 +788,49 @@ function AjustesContent() {
 
             {activeSection === 'notificaciones' && (
               <div className="space-y-3">
-                <label className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer">
+                <label className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 cursor-pointer">
                   <div>
-                    <div className="text-xs font-bold">Recordatorios diarios</div>
-                    <div className="text-[11px] text-slate-400">
-                      Alertas de pagos pendientes y metas dentro de la app
+                    <div className="text-xs font-bold text-slate-900">
+                      Notificación de tasas cada 6 horas
+                    </div>
+                    <div className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                      Recibe un aviso cada 6 h con el Euro, Dólar y USDT actualizados y guarda el último dato.
                     </div>
                   </div>
                   <input
                     type="checkbox"
                     checked={settings.notificationsEnabled ?? true}
-                    onChange={(e) =>
-                      updateSettings({ notificationsEnabled: e.target.checked })
-                    }
-                    className="accent-[var(--acc-primary)] w-4 h-4"
+                    onChange={async (e) => {
+                      const next = e.target.checked;
+                      await updateSettings({ notificationsEnabled: next });
+                      if (next) {
+                        await requestNativeNotificationPermission();
+                      }
+                    }}
+                    className="accent-[var(--acc-primary)] w-4 h-4 shrink-0"
                   />
                 </label>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await syncNowAndNotifyNative();
+                    if (!res) {
+                      showToast('Disponible solo en la app Android', 'info');
+                      return;
+                    }
+                    if (res.notified) {
+                      showToast('Notificación enviada: Finance: tasa actualizada', 'success');
+                    } else {
+                      await requestNativeNotificationPermission();
+                      showToast('Activa el permiso de notificaciones en Android', 'warning');
+                    }
+                  }}
+                  className="w-full py-2.5 rounded-2xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold flex items-center justify-center gap-2 active:scale-[0.99] transition"
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  <span>Probar notificación de tasas ahora</span>
+                </button>
               </div>
             )}
 

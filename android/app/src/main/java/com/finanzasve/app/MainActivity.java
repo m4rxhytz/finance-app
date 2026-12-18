@@ -1,10 +1,15 @@
 package com.finanzasve.app;
 
+import android.Manifest;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
@@ -16,7 +21,28 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FileExportPlugin.class);
         registerPlugin(AppScannerPlugin.class);
         registerPlugin(AppUpdaterPlugin.class);
+        registerPlugin(RatesNotifyPlugin.class);
         super.onCreate(savedInstanceState);
+
+        try {
+            RatesSyncWorker.schedulePeriodic(getApplicationContext());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                SharedPreferences prefs = getSharedPreferences(RatesSyncWorker.PREFS_NAME, MODE_PRIVATE);
+                boolean asked = prefs.getBoolean(RatesSyncWorker.KEY_NOTIF_ASKED, false);
+                boolean granted = ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED;
+                if (!granted && !asked) {
+                    prefs.edit().putBoolean(RatesSyncWorker.KEY_NOTIF_ASKED, true).apply();
+                    ActivityCompat.requestPermissions(
+                        this,
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                        1001
+                    );
+                }
+            }
+        } catch (Exception ignored) {}
 
         try {
             if (getBridge() != null && getBridge().getWebView() != null) {

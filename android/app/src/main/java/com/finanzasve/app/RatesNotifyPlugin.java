@@ -1,0 +1,114 @@
+package com.finanzasve.app;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "RatesNotify")
+public class RatesNotifyPlugin extends Plugin {
+
+    @PluginMethod
+    public void configureSync(PluginCall call) {
+        try {
+            boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+            Context ctx = getContext().getApplicationContext();
+            RatesSyncWorker.setNotificationsEnabled(ctx, enabled);
+            RatesSyncWorker.schedulePeriodic(ctx);
+            JSObject ret = new JSObject();
+            ret.put("configured", true);
+            ret.put("enabled", enabled);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Error al configurar sincronización: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                JSObject ret = new JSObject();
+                ret.put("granted", true);
+                ret.put("requested", false);
+                call.resolve(ret);
+                return;
+            }
+            boolean granted = ContextCompat.checkSelfPermission(
+                ctx,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED;
+
+            if (!granted && getActivity() != null) {
+                ActivityCompat.requestPermissions(
+                    getActivity(),
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    1002
+                );
+                JSObject ret = new JSObject();
+                ret.put("granted", false);
+                ret.put("requested", true);
+                call.resolve(ret);
+                return;
+            }
+            JSObject ret = new JSObject();
+            ret.put("granted", granted);
+            ret.put("requested", false);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Error al solicitar permiso de notificaciones: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void getLastSyncedRates(PluginCall call) {
+        try {
+            RatesSyncWorker.RateSnapshot snap = RatesSyncWorker.getSavedSnapshot(getContext());
+            boolean hasData = snap.bcvUsd > 0 && snap.updatedAt != null && !snap.updatedAt.isEmpty();
+            JSObject ret = new JSObject();
+            ret.put("hasData", hasData);
+            ret.put("bcvUsd", snap.bcvUsd);
+            ret.put("bcvEur", snap.bcvEur);
+            ret.put("usdtBinance", snap.usdtBinance);
+            ret.put("usdtBybit", snap.usdtBybit);
+            ret.put("paralelo", snap.paralelo);
+            ret.put("brechaPct", snap.brechaPct);
+            ret.put("updatedAt", snap.updatedAt);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Error al leer tasas guardadas: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void syncNowAndNotify(PluginCall call) {
+        final Context ctx = getContext().getApplicationContext();
+        new Thread(() -> {
+            try {
+                RatesSyncWorker.RateSnapshot snap = RatesSyncWorker.fetchAndSaveRates(ctx);
+                boolean notified = RatesSyncWorker.postRateNotification(ctx, snap);
+                JSObject ret = new JSObject();
+                ret.put("notified", notified);
+                ret.put("fetchedLive", snap.fetchedLive);
+                ret.put("bcvUsd", snap.bcvUsd);
+                ret.put("bcvEur", snap.bcvEur);
+                ret.put("usdtBinance", snap.usdtBinance);
+                ret.put("usdtBybit", snap.usdtBybit);
+                ret.put("paralelo", snap.paralelo);
+                ret.put("brechaPct", snap.brechaPct);
+                ret.put("updatedAt", snap.updatedAt);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Error al actualizar tasas: " + e.getMessage(), e);
+            }
+        }).start();
+    }
+}
