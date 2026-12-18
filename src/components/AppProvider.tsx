@@ -1,0 +1,402 @@
+'use client';
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  computeAccountBalances,
+  db,
+  DEFAULT_SETTINGS,
+  ensureInitialized,
+  getTodayIsoDate,
+  processDueScheduledTransactions,
+} from '@/lib/db';
+import { showToast } from '@/components/DialogHost';
+import { DEFAULT_FALLBACK_RATES, fetchLiveRatesClient } from '@/lib/rates';
+import type {
+  Account,
+  AppSettings,
+  Budget,
+  BudgetPlan,
+  Category,
+  CreditCard,
+  Currency,
+  Debt,
+  ExchangeRates,
+  Goal,
+  RateHistoryRecord,
+  RecurringItem,
+  ScheduledTransaction,
+  ShoppingItem,
+  Transaction,
+  TransactionTemplate,
+  TransactionType,
+} from '@/types/finance';
+
+export interface QuickEntryPrefill {
+  tab?: 'voice' | 'manual';
+  type?: TransactionType;
+  amount?: number;
+  currency?: Currency;
+  accountId?: string;
+  note?: string;
+  editingTransaction?: Transaction | null;
+}
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+interface AppContextValue {
+  ready: boolean;
+  accounts: Account[];
+  categories: Category[];
+  transactions: Transaction[];
+  budgets: Budget[];
+  budgetPlans: BudgetPlan[];
+  templates: TransactionTemplate[];
+  goals: Goal[];
+  debts: Debt[];
+  recurring: RecurringItem[];
+  scheduledTransactions: ScheduledTransaction[];
+  shoppingItems: ShoppingItem[];
+  creditCards: CreditCard[];
+  balances: Record<string, number>;
+  rates: ExchangeRates;
+  ratesHistory: RateHistoryRecord[];
+  settings: AppSettings;
+  ratesLoading: boolean;
+  refreshRates: () => Promise<void>;
+  updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  setCustomRate: (customUsd: number | null) => Promise<void>;
+  quickEntryOpen: boolean;
+  quickEntryPrefill: QuickEntryPrefill;
+  openQuickEntry: (prefill?: QuickEntryPrefill) => void;
+  closeQuickEntry: () => void;
+  accountModalOpen: boolean;
+  editingAccount: Account | null;
+  openAccountModal: (account?: Account | null) => void;
+  closeAccountModal: () => void;
+  bankScanOpen: boolean;
+  openBankScan: () => void;
+  closeBankScan: () => void;
+  canInstallPwa: boolean;
+  installPwa: () => Promise<boolean>;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
+    throw new Error('useApp debe usarse dentro de AppProvider');
+  }
+  return ctx;
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [ratesLoading, setRatesLoading] = useState(false);
+  const [quickEntryOpen, setQuickEntryOpen] = useState(false);
+  const [quickEntryPrefill, setQuickEntryPrefill] = useState<QuickEntryPrefill>({
+    tab: 'manual',
+  });
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [bankScanOpen, setBankScanOpen] = useState(false);
+  const autoScanPromptedRef = useRef(false);
+  const ratesFetchingRef = useRef(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    ensureInitialized().then(() => {
+      if (active) setReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+    }
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+
+    const onAppInstalled = () => {
+      setInstallPrompt(null);
+    };
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  const rawAccounts = useLiveQuery(() => db.accounts.orderBy('createdAt').toArray(), []);
+  const rawCategories = useLiveQuery(() => db.categories.toArray(), []);
+  const rawTransactions = useLiveQuery(
+    () => db.transactions.orderBy('date').reverse().toArray(),
+    []
+  );
+  const rawBudgets = useLiveQuery(() => db.budgets.toArray(), []);
+  const rawBudgetPlans = useLiveQuery(() => db.budgetPlans.toArray(), []);
+  const rawTemplates = useLiveQuery(() => db.templates.orderBy('createdAt').reverse().toArray(), []);
+  const rawGoals = useLiveQuery(() => db.goals.orderBy('createdAt').toArray(), []);
+  const rawDebts = useLiveQuery(() => db.debts.orderBy('createdAt').reverse().toArray(), []);
+  const rawRecurring = useLiveQuery(() => db.recurring.orderBy('dayOfMonth').toArray(), []);
+  const rawScheduled = useLiveQuery(
+    () => db.scheduledTransactions.orderBy('scheduledDate').toArray(),
+    []
+  );
+  const rawShopping = useLiveQuery(() => db.shoppingItems.orderBy('createdAt').toArray(), []);
+  const rawCards = useLiveQuery(() => db.creditCards.orderBy('createdAt').toArray(), []);
+  const rawSettings = useLiveQuery(() => db.settings.get('main'), []);
+  const rawRates = useLiveQuery(() => db.ratesCache.get('latest'), []);
+  const rawRatesHistory = useLiveQuery(() => db.ratesHistory.orderBy('date').reverse().toArray(), []);
+
+  const accounts = useMemo(
+    () => (rawAccounts ?? []).filter((a) => !a.archived),
+    [rawAccounts]
+  );
+  const categories = useMemo(() => rawCategories ?? [], [rawCategories]);
+  const transactions = useMemo(() => rawTransactions ?? [], [rawTransactions]);
+  const budgets = useMemo(() => rawBudgets ?? [], [rawBudgets]);
+  const budgetPlans = useMemo(() => rawBudgetPlans ?? [], [rawBudgetPlans]);
+  const templates = useMemo(() => rawTemplates ?? [], [rawTemplates]);
+  const goals = useMemo(() => rawGoals ?? [], [rawGoals]);
+  const debts = useMemo(() => rawDebts ?? [], [rawDebts]);
+  const recurring = useMemo(() => rawRecurring ?? [], [rawRecurring]);
+  const scheduledTransactions = useMemo(() => rawScheduled ?? [], [rawScheduled]);
+  const shoppingItems = useMemo(() => rawShopping ?? [], [rawShopping]);
+  const creditCards = useMemo(() => rawCards ?? [], [rawCards]);
+  const settings = useMemo(() => rawSettings ?? DEFAULT_SETTINGS, [rawSettings]);
+  const rates = useMemo(() => rawRates ?? DEFAULT_FALLBACK_RATES, [rawRates]);
+  const ratesHistory = useMemo(() => rawRatesHistory ?? [], [rawRatesHistory]);
+
+  const balances = useMemo(
+    () => computeAccountBalances(accounts, transactions),
+    [accounts, transactions]
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.remove('dark');
+  }, [settings.theme]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.dataset.palette = settings.colorPalette || 'graphite';
+  }, [settings.colorPalette]);
+
+  const refreshRates = useCallback(async () => {
+    if (ratesFetchingRef.current) return;
+    ratesFetchingRef.current = true;
+    setRatesLoading(true);
+    try {
+      const live = await fetchLiveRatesClient();
+      const existing = await db.ratesCache.get('latest');
+      if (!live.isFallback || !existing) {
+        await db.ratesCache.put({
+          id: 'latest',
+          ...live,
+          customUsd: existing?.customUsd ?? null,
+        });
+        if (!live.isFallback) {
+          await db.ratesHistory.put({
+            date: getTodayIsoDate(),
+            bcvUsd: live.bcvUsd,
+            bcvEur: live.bcvEur,
+            usdtBinance: live.usdtBinance,
+            paralelo: live.paralelo,
+            updatedAt: live.updatedAt,
+          });
+        }
+      }
+    } catch {
+      // Offline: keep cached rates silently
+    } finally {
+      ratesFetchingRef.current = false;
+      setRatesLoading(false);
+    }
+  }, []);
+
+  const runDueScheduled = useCallback(async () => {
+    try {
+      const executed = await processDueScheduledTransactions();
+      if (executed.length === 1) {
+        showToast(`Descontado automáticamente: ${executed[0].title}`, 'info', 3500);
+      } else if (executed.length > 1) {
+        showToast(`Se descontaron ${executed.length} gastos programados`, 'info', 3500);
+      }
+    } catch {
+      // Keep running silently if IndexedDB is temporarily busy
+    }
+  }, []);
+
+  useEffect(() => {
+    if (ready) {
+      refreshRates();
+      runDueScheduled();
+      const scheduledTimer = window.setInterval(() => {
+        runDueScheduled();
+      }, 15_000);
+      const ratesTimer = window.setInterval(() => {
+        refreshRates();
+      }, 15 * 60 * 1000);
+      return () => {
+        window.clearInterval(scheduledTimer);
+        window.clearInterval(ratesTimer);
+      };
+    }
+  }, [ready, refreshRates, runDueScheduled]);
+
+  useEffect(() => {
+    if (!ready || typeof document === 'undefined') return;
+    const maybeRefreshRates = () => {
+      const lastDay = rates.updatedAt ? rates.updatedAt.slice(0, 10) : '';
+      const lastMs = rates.updatedAt ? Date.parse(rates.updatedAt) : 0;
+      const stale = !Number.isFinite(lastMs) || Date.now() - lastMs > 10 * 60 * 1000;
+      if (rates.isFallback || lastDay !== getTodayIsoDate() || stale) {
+        refreshRates();
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      runDueScheduled();
+      maybeRefreshRates();
+    };
+    const onFocus = () => {
+      runDueScheduled();
+      maybeRefreshRates();
+    };
+    const onOnline = () => {
+      refreshRates();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [ready, rates.isFallback, rates.updatedAt, refreshRates, runDueScheduled]);
+
+  const updateSettings = useCallback(async (patch: Partial<AppSettings>) => {
+    const current = (await db.settings.get('main')) ?? DEFAULT_SETTINGS;
+    await db.settings.put({ ...current, ...patch, id: 'main' });
+  }, []);
+
+  const setCustomRate = useCallback(async (customUsd: number | null) => {
+    const current = (await db.ratesCache.get('latest')) ?? {
+      id: 'latest' as const,
+      ...DEFAULT_FALLBACK_RATES,
+    };
+    await db.ratesCache.put({ ...current, customUsd });
+  }, []);
+
+  const openQuickEntry = useCallback((prefill?: QuickEntryPrefill) => {
+    setQuickEntryPrefill(prefill ?? { tab: 'manual' });
+    setQuickEntryOpen(true);
+  }, []);
+
+  const closeQuickEntry = useCallback(() => {
+    setQuickEntryOpen(false);
+    setQuickEntryPrefill({ tab: 'manual' });
+  }, []);
+
+  const openAccountModal = useCallback((account?: Account | null) => {
+    setEditingAccount(account ?? null);
+    setAccountModalOpen(true);
+  }, []);
+
+  const closeAccountModal = useCallback(() => {
+    setAccountModalOpen(false);
+    setEditingAccount(null);
+  }, []);
+
+  useEffect(() => {
+    if (!ready || autoScanPromptedRef.current) return;
+    if (rawSettings === undefined) return; // Wait for settings row from Dexie
+    autoScanPromptedRef.current = true;
+    if (!settings.bankScanPrompted) {
+      setBankScanOpen(true);
+    }
+  }, [ready, rawSettings, settings.bankScanPrompted]);
+
+  const openBankScan = useCallback(() => {
+    setBankScanOpen(true);
+  }, []);
+
+  const closeBankScan = useCallback(() => {
+    setBankScanOpen(false);
+  }, []);
+
+  const installPwa = useCallback(async () => {
+    if (!installPrompt) return false;
+    await installPrompt.prompt();
+    const result = await installPrompt.userChoice;
+    if (result.outcome === 'accepted') {
+      setInstallPrompt(null);
+      return true;
+    }
+    return false;
+  }, [installPrompt]);
+
+  const value: AppContextValue = {
+    ready,
+    accounts,
+    categories,
+    transactions,
+    budgets,
+    budgetPlans,
+    templates,
+    goals,
+    debts,
+    recurring,
+    scheduledTransactions,
+    shoppingItems,
+    creditCards,
+    balances,
+    rates,
+    ratesHistory,
+    settings,
+    ratesLoading,
+    refreshRates,
+    updateSettings,
+    setCustomRate,
+    quickEntryOpen,
+    quickEntryPrefill,
+    openQuickEntry,
+    closeQuickEntry,
+    accountModalOpen,
+    editingAccount,
+    openAccountModal,
+    closeAccountModal,
+    bankScanOpen,
+    openBankScan,
+    closeBankScan,
+    canInstallPwa: Boolean(installPrompt),
+    installPwa,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}

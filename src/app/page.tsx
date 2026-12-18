@@ -1,0 +1,865 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
+  Calculator,
+  ChevronRight,
+  CreditCard,
+  Eye,
+  EyeOff,
+  HandCoins,
+  HelpCircle,
+  LayoutGrid,
+  Plus,
+  Repeat,
+  ShoppingCart,
+  Sparkles,
+  Tag,
+  Target,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { useApp } from '@/components/AppProvider';
+import { BankAvatar } from '@/components/BankLogo';
+import { BalanceSparkline, type BalancePoint } from '@/components/BalanceSparkline';
+import { CategoryIcon } from '@/components/CategoryIcon';
+import { CurrencyFlagBadge } from '@/components/CurrencyFlagBadge';
+import { HelpSheet } from '@/components/HelpSheet';
+import {
+  convertAccountsToUsdAtRate,
+  convertAmount,
+  formatCurrency,
+  formatRate,
+} from '@/lib/rates';
+import { getCurrentMonthKey } from '@/lib/db';
+import { shiftMonthKey } from '@/lib/date-utils';
+import type { BalanceRatePill, Currency, HomeWidgetId, ShortcutId } from '@/types/finance';
+
+const SHORTCUT_META: Record<
+  ShortcutId,
+  { label: string; href: string; icon: typeof Calculator }
+> = {
+  tasas: { label: 'Calculadora', href: '/tasas', icon: Calculator },
+  movimientos: { label: 'Movimientos', href: '/movimientos', icon: ArrowLeftRight },
+  cuentas: { label: 'Cuentas', href: '/cuentas', icon: Wallet },
+  categorias: { label: 'Categorías', href: '/categorias', icon: Tag },
+  recurrentes: { label: 'Recurrentes', href: '/recurrentes', icon: Repeat },
+  listas: { label: 'Lista de com...', href: '/listas', icon: ShoppingCart },
+  metas: { label: 'Metas', href: '/metas', icon: Target },
+  deudas: { label: 'Pagar/Cobrar', href: '/deudas', icon: HandCoins },
+  tarjetas: { label: 'Tarjetas', href: '/tarjetas', icon: CreditCard },
+};
+
+const INICIO_HELP_ITEMS = [
+  {
+    heading: 'Mi balance y selector USD / EUR / USDT',
+    text: 'Tu balance total siempre se muestra en dólares ($). Al tocar USD, EUR o USDT cambias únicamente la tasa usada para calcular el valor en dólares arriba, sin alterar tus tarjetas de abajo.',
+  },
+  {
+    heading: 'Ingresos, egresos y mes pasado',
+    text: 'Muestran los movimientos del mes calculados en dólares a tasa BCV para mantener una referencia estable.',
+  },
+  {
+    heading: 'Mis balances (Bolívares y Dólares)',
+    text: 'Resume tus saldos disponibles en Bolívares y Dólares. Toca "Detalles" en cualquiera de las dos tarjetas para ver cada cuenta o efectivo en esa moneda.',
+  },
+  {
+    heading: 'Accesos rápidos y widgets',
+    text: 'Toca "Ajustes" o "+ Agregar widgets" para personalizar los accesos circulares y bloques visibles en tu Inicio.',
+  },
+];
+
+export default function InicioPage() {
+  const {
+    accounts,
+    categories,
+    transactions,
+    goals,
+    recurring,
+    creditCards,
+    balances,
+    rates,
+    settings,
+    updateSettings,
+    openQuickEntry,
+  } = useApp();
+
+  const [monthKey, setMonthKey] = useState('');
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [detailSheetCurrency, setDetailSheetCurrency] = useState<'VES' | 'USD' | null>(null);
+
+  useEffect(() => {
+    setMonthKey(getCurrentMonthKey());
+  }, []);
+
+  const ratePill: BalanceRatePill = settings.balanceRatePill || 'USD';
+  const hide = settings.hideBalances;
+
+  const currencyTotals = useMemo(() => {
+    const sums: Record<Currency, number> = { VES: 0, USD: 0, EUR: 0, USDT: 0 };
+    for (const acc of accounts) {
+      sums[acc.currency] += balances[acc.id] ?? 0;
+    }
+    return sums;
+  }, [accounts, balances]);
+
+  // Top hero "Mi balance" always displays in USD ($), calculated at the chosen rate pill
+  const heroTotalUsd = useMemo(
+    () =>
+      convertAccountsToUsdAtRate(
+        currencyTotals.VES,
+        currencyTotals.USD,
+        currencyTotals.USDT,
+        currencyTotals.EUR,
+        ratePill,
+        rates
+      ),
+    [currencyTotals, ratePill, rates]
+  );
+
+  const prevMonthKey = useMemo(
+    () => (monthKey ? shiftMonthKey(monthKey, -1) : ''),
+    [monthKey]
+  );
+
+  // Ingresos, Egresos & vs mes pasado always stay in USD at BCV
+  const monthFlow = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    let prevNet = 0;
+    const catSpend = new Map<string, number>();
+
+    for (const tx of transactions) {
+      const val = convertAmount(tx.amount, tx.currency, 'USD', rates, 'bcv');
+      if (monthKey && tx.date.startsWith(monthKey)) {
+        if (tx.type === 'income') income += val;
+        else if (tx.type === 'expense') {
+          expense += val;
+          const cid = tx.categoryId || 'cat-exp-otros';
+          catSpend.set(cid, (catSpend.get(cid) ?? 0) + val);
+        }
+      } else if (prevMonthKey && tx.date.startsWith(prevMonthKey)) {
+        if (tx.type === 'income') prevNet += val;
+        else if (tx.type === 'expense') prevNet -= val;
+      }
+    }
+
+    const net = income - expense;
+    const diffVsLastMonth = net - prevNet;
+    const catMap = new Map(categories.map((c) => [c.id, c]));
+    const topCats = [...catSpend.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([id, value]) => ({
+        id,
+        name: catMap.get(id)?.name || 'Otros',
+        emoji: catMap.get(id)?.emoji || 'Receipt',
+        value,
+      }));
+
+    return { income, expense, net, diffVsLastMonth, topCats };
+  }, [transactions, monthKey, prevMonthKey, rates, categories]);
+
+  const activeRateText = useMemo(() => {
+    if (ratePill === 'EUR') {
+      return `Bs ${formatRate(rates.bcvEur)} / €`;
+    }
+    if (ratePill === 'USDT') {
+      return `Bs ${formatRate(rates.usdtBinance)} / USDT`;
+    }
+    return `Bs ${formatRate(rates.bcvUsd)} / $`;
+  }, [rates, ratePill]);
+
+  const shortcuts = (settings.homeShortcuts || ['tasas', 'movimientos', 'cuentas']).slice(
+    0,
+    3
+  );
+
+  const recentTxs = useMemo(
+    () =>
+      [...transactions]
+        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 4),
+    [transactions]
+  );
+
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+
+  const detailAccounts = useMemo(() => {
+    if (!detailSheetCurrency) return [];
+    return accounts
+      .filter((a) => a.currency === detailSheetCurrency)
+      .sort((a, b) => {
+        const aCash = a.group === 'cash' ? 0 : 1;
+        const bCash = b.group === 'cash' ? 0 : 1;
+        return aCash - bCash || a.name.localeCompare(b.name);
+      });
+  }, [accounts, detailSheetCurrency]);
+
+  const vesEquivalentUsd = useMemo(
+    () => convertAmount(currencyTotals.VES, 'VES', 'USD', rates, 'bcv'),
+    [currencyTotals.VES, rates]
+  );
+
+  // 30-day rolling balance history in USD at the active rate pill
+  const balanceSeries = useMemo<BalancePoint[]>(() => {
+    const today = new Date();
+    const toIso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    const deltaByDate = new Map<string, number>();
+    for (const tx of transactions) {
+      if (tx.type === 'transfer') continue;
+      const single = convertAccountsToUsdAtRate(
+        tx.currency === 'VES' ? tx.amount : 0,
+        tx.currency === 'USD' ? tx.amount : 0,
+        tx.currency === 'USDT' ? tx.amount : 0,
+        tx.currency === 'EUR' ? tx.amount : 0,
+        ratePill,
+        rates
+      );
+      const signed = tx.type === 'income' ? single : -single;
+      deltaByDate.set(tx.date, (deltaByDate.get(tx.date) ?? 0) + signed);
+    }
+
+    const rev: BalancePoint[] = [];
+    let running = heroTotalUsd;
+    for (let i = 0; i < 30; i++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const iso = toIso(d);
+      rev.push({ date: iso, value: running });
+      running -= deltaByDate.get(iso) ?? 0;
+    }
+    return rev.reverse();
+  }, [transactions, heroTotalUsd, rates, ratePill]);
+
+  return (
+    <div className="min-h-full">
+      {/* Top Hero Forest / Lime Glow */}
+      <div className="hero-forest-glow px-4 pt-3 pb-4">
+        {/* Header Bar: Avatar Left | Blank Center (No Logo) | Help & AI Assistant Right */}
+        <header className="flex items-center justify-between mb-6">
+          <Link
+            href="/perfil-financiero"
+            className="w-10 h-10 rounded-full p-[1.5px] bg-gradient-to-br from-zinc-400 via-zinc-500 to-zinc-800 dark:from-zinc-600 dark:via-zinc-400 dark:to-white flex items-center justify-center shrink-0"
+            title="Perfil"
+          >
+            <div className="w-full h-full rounded-full bg-gradient-to-br from-[#18181B] to-[#3F3F46] flex items-center justify-center text-white text-xs font-bold tracking-wide overflow-hidden">
+              {settings.userPhotoDataUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={settings.userPhotoDataUrl}
+                  alt="Foto de perfil"
+                  className="w-full h-full rounded-full object-cover"
+                />
+              ) : (
+                settings.userInitials || 'F'
+              )}
+            </div>
+          </Link>
+
+          {/* Center intentionally blank until user provides custom logo */}
+          <div aria-hidden="true" />
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHelpOpen(true)}
+              className="w-9 h-9 rounded-full bg-white/80 dark:bg-transparent border border-black/10 dark:border-white/20 flex items-center justify-center text-slate-800 dark:text-zinc-200 transition"
+              title="Ayuda de Inicio"
+              aria-label="Ayuda"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+            <Link
+              href="/asistente"
+              className="w-9 h-9 rounded-full bg-white/90 dark:bg-[var(--acc-soft-bg)] border border-black/10 dark:border-[var(--acc-border)] flex items-center justify-center text-[var(--acc-text)] transition"
+              title="Asistente financiero"
+            >
+              <Sparkles className="w-4 h-4" />
+            </Link>
+          </div>
+        </header>
+
+        {/* Centered Hero Balance (ALWAYS in USD) */}
+        <div className="text-center space-y-1.5">
+          <div className="inline-flex items-center gap-2 text-sm text-slate-600 dark:text-zinc-300">
+            <span>Mi balance</span>
+            <button
+              type="button"
+              onClick={() => updateSettings({ hideBalances: !hide })}
+              className="text-slate-600 dark:text-zinc-300"
+              aria-label="Ocultar o mostrar saldo"
+            >
+              {hide ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+
+          <div className="text-[52px] leading-[1.08] font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
+            {formatCurrency(heroTotalUsd, 'USD', {
+              hide,
+              spaceAfterSymbol: true,
+            })}
+          </div>
+
+          {/* Always USD */}
+          <div
+            className={`flex items-center justify-center gap-1 text-xs font-semibold tabular-nums pt-0.5 ${
+              monthFlow.diffVsLastMonth < 0
+                ? 'text-rose-500 dark:text-rose-400'
+                : 'text-[var(--acc-text)]'
+            }`}
+          >
+            <span>{monthFlow.diffVsLastMonth >= 0 ? '↑' : '↓'}</span>
+            <span>
+              {formatCurrency(Math.abs(monthFlow.diffVsLastMonth), 'USD', {
+                hide,
+                spaceAfterSymbol: true,
+              })}{' '}
+              vs mes pasado
+            </span>
+          </div>
+
+          <div className="text-xs text-slate-600 dark:text-zinc-400 tabular-nums">
+            {activeRateText}
+          </div>
+
+          {/* Rate Reference Pills: changes ONLY Mi balance calculation rate, keeping $ */}
+          <div className="pt-2 flex items-center justify-center gap-2">
+            {(['USD', 'EUR', 'USDT'] as BalanceRatePill[]).map((pill) => {
+              const active = ratePill === pill;
+              return (
+                <button
+                  key={pill}
+                  type="button"
+                  onClick={() => updateSettings({ balanceRatePill: pill })}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+                    active
+                      ? 'bg-black/10 dark:bg-[#1E1E22] text-slate-900 dark:text-white'
+                      : 'text-slate-500 dark:text-zinc-400 opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <CurrencyFlagBadge currency={pill} size="xs" />
+                  <span>{pill}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Dynamic 30-day balance sparkline */}
+        <BalanceSparkline points={balanceSeries} hideBalances={hide} />
+      </div>
+
+      {/* Main Content */}
+      <div className="px-4 space-y-5 pt-2">
+        {/* 4 Circular Quick Shortcuts */}
+        <div className="grid grid-cols-4 gap-2">
+          {shortcuts.map((id) => {
+            const item = SHORTCUT_META[id];
+            if (!item) return null;
+            const Icon = item.icon;
+            return (
+              <Link
+                key={id}
+                href={item.href}
+                className="flex flex-col items-center gap-2 group"
+              >
+                <div className="w-15 h-15 rounded-full bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 shadow-sm flex items-center justify-center text-slate-800 dark:text-zinc-100 group-hover:border-[var(--acc-border)] transition">
+                  <Icon className="w-5 h-5 stroke-[1.8]" />
+                </div>
+                <span className="text-[11px] font-medium text-slate-700 dark:text-zinc-300 text-center truncate w-full">
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
+
+          <Link href="/personalizar" className="flex flex-col items-center gap-2 group">
+            <div className="w-15 h-15 rounded-full bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 shadow-sm flex items-center justify-center text-slate-800 dark:text-zinc-100 group-hover:border-[var(--acc-border)] transition">
+              <LayoutGrid className="w-5 h-5 stroke-[1.8]" />
+            </div>
+            <span className="text-[11px] font-medium text-slate-700 dark:text-zinc-300 text-center">
+              Ajustes
+            </span>
+          </Link>
+        </div>
+
+        {/* Ingresos / Egresos 2-Column Cards (Always USD) */}
+        <div className="grid grid-cols-2 gap-3">
+          <Link
+            href="/ingresos"
+            className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 shadow-sm p-4 hover:border-[var(--acc-border)] transition"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-[#16A34A] dark:bg-[var(--acc-primary)] flex items-center justify-center text-white">
+                  <ArrowUp className="w-4 h-4" />
+                </div>
+                <span className="text-sm font-medium text-slate-700 dark:text-zinc-200">
+                  Ingresos
+                </span>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-500" />
+            </div>
+            <div className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums truncate">
+              {formatCurrency(monthFlow.income, 'USD', {
+                hide,
+                spaceAfterSymbol: true,
+              })}
+            </div>
+          </Link>
+
+          <Link
+            href="/egresos"
+            className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 shadow-sm p-4 hover:border-rose-500/40 transition"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-[#EF4444] dark:bg-[#DC2626] flex items-center justify-center text-white">
+                  <ArrowDown className="w-4 h-4" />
+                </div>
+                <span className="text-sm font-medium text-slate-700 dark:text-zinc-200">
+                  Egresos
+                </span>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-500" />
+            </div>
+            <div className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums truncate">
+              {formatCurrency(monthFlow.expense, 'USD', {
+                hide,
+                spaceAfterSymbol: true,
+              })}
+            </div>
+          </Link>
+        </div>
+
+        {/* Mis balances — Only Bolívares & Dólares */}
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Mis balances
+          </h2>
+
+          <div className="grid grid-cols-2 gap-3">
+            {/* Bolívares */}
+            <button
+              type="button"
+              onClick={() => setDetailSheetCurrency('VES')}
+              className="text-left rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 shadow-sm p-4 flex flex-col justify-between gap-3 hover:border-[var(--acc-border)] transition min-h-[152px]"
+            >
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <CurrencyFlagBadge currency="VES" size="sm" />
+                  <span className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
+                    Bolívares
+                  </span>
+                </div>
+
+                <div className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums truncate">
+                  {formatCurrency(currencyTotals.VES, 'VES', {
+                    hide,
+                    spaceAfterSymbol: true,
+                  })}
+                </div>
+
+                <div className="mt-1 text-xs text-slate-400 dark:text-zinc-400 tabular-nums">
+                  ≈ {formatCurrency(vesEquivalentUsd, 'USD', { hide })}
+                </div>
+              </div>
+
+              <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-300">
+                <span>Detalles</span>
+                <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+              </div>
+            </button>
+
+            {/* Dólares */}
+            <button
+              type="button"
+              onClick={() => setDetailSheetCurrency('USD')}
+              className="text-left rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 shadow-sm p-4 flex flex-col justify-between gap-3 hover:border-[var(--acc-border)] transition min-h-[152px]"
+            >
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <CurrencyFlagBadge currency="USD" size="sm" />
+                  <span className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
+                    Dólares
+                  </span>
+                </div>
+
+                <div className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums truncate">
+                  {formatCurrency(currencyTotals.USD, 'USD', {
+                    hide,
+                    spaceAfterSymbol: true,
+                  })}
+                </div>
+              </div>
+
+              <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-300">
+                <span>Detalles</span>
+                <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+              </div>
+            </button>
+          </div>
+        </section>
+
+        {/* Active Home Widgets */}
+        {(settings.homeWidgets || []).map((widgetId: HomeWidgetId) => {
+          if (widgetId === 'movimientos') {
+            return (
+              <section
+                key="movimientos"
+                className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold">Movimientos recientes</span>
+                  <Link
+                    href="/movimientos"
+                    className="text-xs font-semibold text-[var(--acc-text)]"
+                  >
+                    Ver todos
+                  </Link>
+                </div>
+                {recentTxs.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-2">
+                    Toca el botón + para anotar tu primer movimiento.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-100 dark:divide-white/5">
+                    {recentTxs.map((tx) => {
+                      const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
+                      return (
+                        <button
+                          key={tx.id}
+                          type="button"
+                          onClick={() => openQuickEntry({ editingTransaction: tx })}
+                          className="w-full py-2.5 flex items-center justify-between gap-3 text-left"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[#1D1D20] flex items-center justify-center text-slate-600 dark:text-zinc-200 shrink-0">
+                              {tx.type === 'transfer' ? (
+                                <ArrowLeftRight className="w-4 h-4" />
+                              ) : (
+                                <CategoryIcon icon={cat?.emoji} className="w-4 h-4" />
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold truncate">
+                                {tx.note || cat?.name || 'Movimiento'}
+                              </div>
+                              <div className="text-[10px] text-slate-400">{tx.date}</div>
+                            </div>
+                          </div>
+                          <span
+                            className={`text-xs font-bold tabular-nums shrink-0 ${
+                              tx.type === 'income'
+                                ? 'text-[#16A34A] dark:text-[var(--acc-text)]'
+                                : tx.type === 'expense'
+                                ? 'text-rose-500'
+                                : 'text-sky-500'
+                            }`}
+                          >
+                            {tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}
+                            {formatCurrency(tx.amount, tx.currency, { hide })}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          }
+
+          if (widgetId === 'categorias') {
+            return (
+              <section
+                key="categorias"
+                className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 p-4 space-y-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold">Top categorías del mes</span>
+                  <Link
+                    href="/egresos"
+                    className="text-xs font-semibold text-[var(--acc-text)]"
+                  >
+                    Detalle
+                  </Link>
+                </div>
+                {monthFlow.topCats.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-1">Sin gastos este mes.</p>
+                ) : (
+                  monthFlow.topCats.map((c) => (
+                    <div key={c.id} className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-2">
+                        <CategoryIcon icon={c.emoji} className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-300" />
+                        <span>{c.name}</span>
+                      </span>
+                      <span className="font-bold tabular-nums">
+                        {formatCurrency(c.value, 'USD', { hide })}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </section>
+            );
+          }
+
+          if (widgetId === 'metas') {
+            return (
+              <section
+                key="metas"
+                className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 p-4 space-y-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold">Metas de ahorro</span>
+                  <Link
+                    href="/metas"
+                    className="text-xs font-semibold text-[var(--acc-text)]"
+                  >
+                    Ver metas
+                  </Link>
+                </div>
+                {goals.length === 0 ? (
+                  <p className="text-xs text-slate-400">Sin metas creadas.</p>
+                ) : (
+                  goals.slice(0, 2).map((g) => {
+                    const pct = Math.min(
+                      100,
+                      Math.round((g.currentAmount / Math.max(g.targetAmount, 1)) * 100)
+                    );
+                    return (
+                      <div key={g.id} className="space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="inline-flex items-center gap-2">
+                            <CategoryIcon icon={g.emoji} className="w-3.5 h-3.5 text-[var(--acc-text)]" />
+                            <span>{g.name}</span>
+                          </span>
+                          <span className="font-bold text-[var(--acc-text)]">
+                            {pct}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full bg-[var(--acc-primary)]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </section>
+            );
+          }
+
+          if (widgetId === 'proximos') {
+            return (
+              <section
+                key="proximos"
+                className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold">Próximos pagos</span>
+                  <Link
+                    href="/recurrentes"
+                    className="text-xs font-semibold text-[var(--acc-text)]"
+                  >
+                    Gestionar
+                  </Link>
+                </div>
+                {recurring.length === 0 ? (
+                  <p className="text-xs text-slate-400">Sin pagos recurrentes.</p>
+                ) : (
+                  recurring.slice(0, 2).map((r) => (
+                    <div key={r.id} className="flex justify-between text-xs">
+                      <span>
+                        Día {r.dayOfMonth} · {r.title}
+                      </span>
+                      <span className="font-bold tabular-nums">
+                        {formatCurrency(r.amount, r.currency, { hide })}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </section>
+            );
+          }
+
+          if (widgetId === 'tarjetas') {
+            return (
+              <section
+                key="tarjetas"
+                className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold">Tarjetas</span>
+                  <Link
+                    href="/tarjetas"
+                    className="text-xs font-semibold text-[var(--acc-text)]"
+                  >
+                    Ver todas
+                  </Link>
+                </div>
+                {creditCards.length === 0 ? (
+                  <p className="text-xs text-slate-400">Sin tarjetas registradas.</p>
+                ) : (
+                  creditCards.slice(0, 2).map((c) => (
+                    <div key={c.id} className="flex justify-between text-xs">
+                      <span>{c.name}</span>
+                      <span className="font-bold tabular-nums">
+                        {formatCurrency(c.usedAmount, c.currency, { hide })} /{' '}
+                        {formatCurrency(c.limitAmount, c.currency, { hide })}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </section>
+            );
+          }
+
+          return (
+            <section
+              key="tendencia"
+              className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 p-4 flex items-center justify-between"
+            >
+              <div>
+                <span className="text-xs text-slate-400">Balance neto del mes</span>
+                <div className="text-lg font-extrabold tabular-nums">
+                  {formatCurrency(monthFlow.net, 'USD', { hide })}
+                </div>
+              </div>
+              <Link
+                href="/analiticas"
+                className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-[#1D1D20] text-xs font-semibold text-[var(--acc-text)]"
+              >
+                Analíticas
+              </Link>
+            </section>
+          );
+        })}
+
+        {/* Centered "+ Agregar widgets" */}
+        <div className="pt-1 pb-2 flex justify-center">
+          <Link
+            href="/personalizar?tab=widgets"
+            className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 dark:text-zinc-300 hover:text-[var(--acc-text)] transition py-2 px-4"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Agregar widgets</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Focused Currency Accounts Detail Bottom Sheet */}
+      {detailSheetCurrency && (
+        <div
+          onClick={() => setDetailSheetCurrency(null)}
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] fin-fade-in flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="fin-sheet-in w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white border border-slate-200/80 px-5 pt-3 space-y-4 max-h-[80vh] overflow-y-auto shadow-2xl"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
+          >
+            <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto sm:hidden" />
+
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <CurrencyFlagBadge currency={detailSheetCurrency} size="sm" />
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  {detailSheetCurrency === 'VES'
+                    ? 'Cuenta en Bolívares'
+                    : 'Cuenta en Dólares'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailSheetCurrency(null)}
+                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#242428] flex items-center justify-center text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] border border-slate-200/70 dark:border-white/5 p-4">
+              <span className="text-[11px] font-semibold text-slate-400">
+                Balance total
+              </span>
+              <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">
+                {formatCurrency(currencyTotals[detailSheetCurrency], detailSheetCurrency, {
+                  hide,
+                  spaceAfterSymbol: true,
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
+              {detailAccounts.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-400">
+                  No tienes cuentas registradas en esta moneda.
+                </div>
+              ) : (
+                detailAccounts.map((acc) => {
+                  const bal = balances[acc.id] ?? 0;
+                  const typeLabel =
+                    acc.group === 'cash'
+                      ? 'Efectivo'
+                      : acc.institution || 'Cuenta';
+                  return (
+                    <Link
+                      key={acc.id}
+                      href={`/cuentas/detalle?id=${encodeURIComponent(acc.id)}`}
+                      onClick={() => setDetailSheetCurrency(null)}
+                      className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-white/5 transition"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <BankAvatar
+                          name={acc.name}
+                          institution={acc.institution}
+                          icon={acc.icon}
+                          color={acc.color}
+                          group={acc.group}
+                          currency={acc.currency}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {acc.name}
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate">
+                            {typeLabel}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums">
+                          {formatCurrency(bal, acc.currency, { hide })}
+                        </span>
+                        <ChevronRight className="w-4 h-4 text-slate-400" />
+                      </div>
+                    </Link>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <HelpSheet
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        title="Ayuda de Inicio"
+        items={INICIO_HELP_ITEMS}
+      />
+    </div>
+  );
+}

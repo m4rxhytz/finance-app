@@ -1,0 +1,248 @@
+export type Currency = 'VES' | 'USD' | 'EUR' | 'USDT';
+
+export type ColorPalette = 'graphite' | 'blue' | 'green' | 'purple';
+
+export type AccountGroup = 'national' | 'international' | 'crypto' | 'cash';
+
+export type RatePreference = 'bcv' | 'usdt' | 'custom';
+
+export type BalanceRatePill = 'USD' | 'EUR' | 'USDT';
+
+export type TransactionType = 'expense' | 'income' | 'transfer';
+
+export type TransactionSource = 'manual' | 'voice-ai' | 'voice-local';
+
+export interface Account {
+  id: string;
+  name: string;
+  institution: string;
+  group: AccountGroup;
+  currency: Currency;
+  initialBalance: number;
+  color: string;
+  icon: string;
+  favorite?: boolean;
+  archived?: boolean;
+  createdAt: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  type: 'expense' | 'income';
+  emoji: string;
+  color: string;
+  parentId?: string;
+  createdAt: string;
+}
+
+export interface Transaction {
+  id: string;
+  type: TransactionType;
+  amount: number;
+  currency: Currency;
+  accountId: string;
+  toAccountId?: string;
+  toAmount?: number;
+  toCurrency?: Currency;
+  exchangeRateUsed?: number;
+  categoryId?: string;
+  note: string;
+  date: string; // YYYY-MM-DD
+  source?: TransactionSource;
+  receiptDataUrl?: string;
+  sharedWith?: string;
+  sharedSplitCount?: number;
+  createdAt: string;
+}
+
+export interface ExchangeRates {
+  bcvUsd: number;
+  bcvEur: number;
+  usdtBinance: number;
+  usdtBybit: number;
+  paralelo: number;
+  customUsd: number | null;
+  brechaPct: number;
+  updatedAt: string;
+  isFallback?: boolean;
+}
+
+export interface RatesCacheRecord extends ExchangeRates {
+  id: 'latest';
+}
+
+export interface RateHistoryRecord {
+  date: string; // YYYY-MM-DD
+  bcvUsd: number;
+  bcvEur: number;
+  usdtBinance: number;
+  paralelo: number;
+  updatedAt: string;
+}
+
+export type ShortcutId =
+  | 'tasas'
+  | 'movimientos'
+  | 'cuentas'
+  | 'categorias'
+  | 'recurrentes'
+  | 'listas'
+  | 'metas'
+  | 'deudas'
+  | 'tarjetas';
+
+export type HomeWidgetId =
+  | 'tendencia'
+  | 'proximos'
+  | 'metas'
+  | 'categorias'
+  | 'movimientos'
+  | 'tarjetas';
+
+export interface AppSettings {
+  id: 'main';
+  displayCurrency: Currency;
+  balanceRatePill?: BalanceRatePill;
+  ratePreference: RatePreference;
+  hideBalances: boolean;
+  hideOnLaunch?: boolean;
+  notificationsEnabled?: boolean;
+  pinCode?: string;
+  theme: 'light' | 'dark' | 'system';
+  colorPalette?: ColorPalette;
+  geminiApiKey: string;
+  userName: string;
+  userLastName?: string;
+  userEmail?: string;
+  userInitials: string;
+  userPhotoDataUrl?: string;
+  homeShortcuts: ShortcutId[];
+  homeWidgets: HomeWidgetId[];
+  bankScanPrompted?: boolean;
+}
+
+export interface ParsedTransactionDraft {
+  type: TransactionType;
+  amount: number;
+  currency: Currency;
+  accountId: string;
+  toAccountId?: string;
+  toAmount?: number;
+  toCurrency?: Currency;
+  categoryId?: string;
+  note: string;
+}
+
+export interface Budget {
+  id: string;
+  monthKey: string; // YYYY-MM
+  categoryId: string;
+  amount: number;
+  currency: Currency;
+  createdAt: string;
+}
+
+export interface BudgetPlan {
+  monthKey: string;
+  period: 'quincenal' | 'mensual';
+  startDay: '1' | '15';
+  incomeType: 'fijos' | 'variables';
+  incomeSources: Array<{ name: string; amountUsd: number }>;
+  expectedIncomeUsd: number;
+  savingsPct: number;
+  savingsAmountUsd: number;
+  updatedAt: string;
+}
+
+export interface TransactionTemplate {
+  id: string;
+  name: string;
+  type: 'expense' | 'income';
+  amount: number;
+  currency: Currency;
+  accountId: string;
+  categoryId?: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface Goal {
+  id: string;
+  name: string;
+  emoji: string;
+  goalKind?: 'emergency' | 'general' | 'custom';
+  targetAmount: number;
+  currentAmount: number;
+  currency: Currency;
+  deadline?: string;
+  createdAt: string;
+}
+
+export interface Debt {
+  id: string;
+  kind: 'payable' | 'receivable';
+  person: string;
+  amount: number;
+  currency: Currency;
+  note: string;
+  dateLent?: string;
+  dueDate?: string;
+  paid: boolean;
+  createdAt: string;
+}
+
+export interface RecurringItem {
+  id: string;
+  type: 'expense' | 'income';
+  title: string;
+  amount: number;
+  currency: Currency;
+  accountId: string;
+  categoryId?: string;
+  dayOfMonth: number;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface ScheduledTransaction {
+  id: string;
+  type: 'expense' | 'income';
+  title: string;
+  amount: number;
+  currency: Currency;
+  accountId: string;
+  categoryId?: string;
+  scheduledDate: string; // YYYY-MM-DD
+  scheduledTime?: string; // HH:MM (24h)
+  repeatMonthly?: boolean;
+  status: 'pending' | 'executed';
+  executedAt?: string;
+  executedTransactionId?: string;
+  createdAt: string;
+}
+
+export interface ShoppingItem {
+  id: string;
+  name: string;
+  quantity: string;
+  estimatedPrice: number;
+  currency: Currency;
+  listName?: string;
+  note?: string;
+  checked: boolean;
+  createdAt: string;
+}
+
+export interface CreditCard {
+  id: string;
+  name: string;
+  bank: string;
+  currency: Currency;
+  limitAmount: number;
+  usedAmount: number;
+  cutoffDay: number;
+  dueDay: number;
+  color: string;
+  createdAt: string;
+}

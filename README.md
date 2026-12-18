@@ -1,0 +1,56 @@
+# Finance
+
+Aplicación de finanzas personales multimoneda para Venezuela (**VES, USD, EUR y USDT**), 100% gratis, sin límites ni funciones bloqueadas y con funcionamiento *offline-first*.
+
+## Funcionalidades principales
+
+- **Control multimoneda:** saldos separados en Bolívares y Dólares con conversión inmediata a tasa **USD BCV**, **EUR BCV**, **USDT Binance**, **Paralelo** o tasa personalizada.
+- **Actualización automática de tasas:** sincroniza y guarda diariamente el historial de **USD, EUR, USDT y Paralelo** al abrir la app, cada 15 minutos, al volver de segundo plano y al recuperar conexión.
+- **47 logos oficiales de bancos y billeteras:** bancos nacionales de Venezuela, billeteras internacionales y plataformas cripto empaquetados localmente.
+- **Detección rápida de apps financieras:** escáner nativo en Android (sin `QUERY_ALL_PACKAGES`) que detecta apps instaladas para crear cuentas rápidamente.
+- **Movimientos y programación automática:** registro manual, transferencias, gastos compartidos, comprobantes, calendario mensual y descuento automático en fecha y hora futuras.
+- **Exportación local CSV/JSON:** guardado nativo en `Descargas/Finance/` y menú de compartir.
+- **Perfil personal y niveles:** foto de perfil circular, nombre editable desde el menú `⋮`, niveles progresivos por cantidad de movimientos y análisis de hábitos (comer fuera, gasto nocturno, frecuencia de compra y más).
+- **Diseño claro unificado:** tema base *Grafito y Carbón* con 4 paletas predeterminadas (*Grafito*, *Azul Marino*, *Verde Esmeralda*, *Morado Violeta*) y ventanas emergentes estilizadas.
+
+## Stack técnico
+
+- **Frontend:** Next.js 16 (App Router, exportación estática), React, TypeScript, Tailwind CSS y Lucide Icons.
+- **Datos locales:** Dexie (IndexedDB).
+- **Android:** Capacitor 6 con plugins nativos en Java (`FileExportPlugin` y `AppScannerPlugin`), compilación optimizada con R8.
+
+## Desarrollo y compilación
+
+### Web
+
+```bash
+npm install
+npm run dev
+```
+
+### Android (APK)
+
+1. Construye y sincroniza la app web:
+   ```bash
+   npm run build
+   npx cap sync android
+   ```
+2. *(Opcional)* Para firmar una release propia, copia `android/keystore.properties.example` a `android/keystore.properties` con los datos de tu keystore (o usa las variables de entorno `FINANCE_STORE_FILE`, `FINANCE_STORE_PASSWORD`, `FINANCE_KEY_ALIAS` y `FINANCE_KEY_PASSWORD`). Si no se configura, Gradle firma automáticamente con la clave *debug*.
+3. Compila el APK release:
+   ```bash
+   cd android
+   ./gradlew assembleRelease
+   ```
+
+## Historial de versiones
+
+Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repositorio:
+
+| Versión | Tag | Descripción |
+| --- | --- | --- |
+| **Finance v1.0** | `v1.0.0` | Versión 1.0 optimizada con R8 (`2.80 MB`), sin `QUERY_ALL_PACKAGES`, `applicationId` limpio (`com.financeve.app`), Perfil con foto/nombre editable, tasas automáticas y modales estilizados. |
+| Finanzas Beta 4 | `v0.5-beta4` | Escáner nativo de apps financieras, gráfica dinámica de 30 días, paleta Grafito y Carbón y avisos de límite de saldo. |
+| Finanzas Beta 3 | `v0.4-beta3` | Programación automática con fecha y hora integrada dentro del registro de movimientos. |
+| Finanzas Beta 2 | `v0.3-beta2` | 47 logos oficiales de bancos/billeteras, alertas estilizadas, semicírculo corregido, calendario y exportación CSV nativa. |
+| Finanzas Beta 1 | `v0.2-beta1` | Versión separada con ajustes de balance, calculadora desplegable, categorías e iconos vectoriales. |
+| Finanzas Beta | `v0.1-beta` | Primera compilación de prueba en Android. |

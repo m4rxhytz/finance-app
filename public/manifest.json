@@ -1,0 +1,29 @@
+{
+  "name": "Finance — Control Multimoneda",
+  "short_name": "Finance",
+  "description": "Control financiero multimoneda para Venezuela (VES, USD, EUR, USDT) con tasas en vivo, presupuestos, metas, dictado por voz e IA, 100% gratis y sin límites.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F5F7",
+  "theme_color": "#F5F5F7",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
