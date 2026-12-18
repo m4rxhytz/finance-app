@@ -31,6 +31,7 @@ import { CurrencyFlagBadge } from '@/components/CurrencyFlagBadge';
 import { HelpSheet } from '@/components/HelpSheet';
 import {
   convertAccountsToUsdAtRate,
+  convertAccountsToVes,
   convertAmount,
   formatCurrency,
   formatRate,
@@ -56,16 +57,16 @@ const SHORTCUT_META: Record<
 
 const INICIO_HELP_ITEMS = [
   {
-    heading: 'Mi balance y selector USD / EUR / USDT',
-    text: 'Tu balance total siempre se muestra en dólares ($). Al tocar USD, EUR o USDT cambias únicamente la tasa usada para calcular el valor en dólares arriba, sin alterar tus tarjetas de abajo.',
+    heading: 'Mi balance y selector Bs / USD / EUR / USDT',
+    text: 'Elige Bs para ver tu balance total en bolívares, o USD, EUR o USDT para verlo en dólares según la tasa seleccionada, sin alterar los montos de tus tarjetas de abajo.',
   },
   {
     heading: 'Ingresos, egresos y mes pasado',
     text: 'Muestran los movimientos del mes calculados en dólares a tasa BCV para mantener una referencia estable.',
   },
   {
-    heading: 'Mis balances (Bolívares y Dólares)',
-    text: 'Resume tus saldos disponibles en Bolívares y Dólares. Toca "Detalles" en cualquiera de las dos tarjetas para ver cada cuenta o efectivo en esa moneda.',
+    heading: 'Mis balances (Bolívares, Dólares y USDT)',
+    text: 'Resume tus saldos disponibles en Bolívares, Dólares y USDT. Toca "Detalles" en cualquiera de las tarjetas para ver cada cuenta en esa moneda.',
   },
   {
     heading: 'Accesos rápidos y widgets',
@@ -90,7 +91,7 @@ export default function InicioPage() {
 
   const [monthKey, setMonthKey] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
-  const [detailSheetCurrency, setDetailSheetCurrency] = useState<'VES' | 'USD' | null>(null);
+  const [detailSheetCurrency, setDetailSheetCurrency] = useState<'VES' | 'USD' | 'USDT' | null>(null);
 
   useEffect(() => {
     setMonthKey(getCurrentMonthKey());
@@ -203,6 +204,23 @@ export default function InicioPage() {
       });
   }, [accounts, detailSheetCurrency]);
 
+  const heroTotalVes = useMemo(
+    () =>
+      convertAccountsToVes(
+        currencyTotals.VES,
+        currencyTotals.USD,
+        currencyTotals.USDT,
+        currencyTotals.EUR,
+        rates
+      ),
+    [currencyTotals, rates]
+  );
+
+  const usdtEquivalentUsd = useMemo(
+    () => convertAmount(currencyTotals.USDT, 'USDT', 'USD', rates, 'bcv'),
+    [currencyTotals.USDT, rates]
+  );
+
   const vesEquivalentUsd = useMemo(
     () => convertAmount(currencyTotals.VES, 'VES', 'USD', rates, 'bcv'),
     [currencyTotals.VES, rates]
@@ -302,11 +320,17 @@ export default function InicioPage() {
             </button>
           </div>
 
-          <div className="text-[52px] leading-[1.08] font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
-            {formatCurrency(heroTotalUsd, 'USD', {
-              hide,
-              spaceAfterSymbol: true,
-            })}
+          <div
+            className={`${
+              ratePill === 'VES' ? 'text-[38px]' : 'text-[52px]'
+            } leading-[1.08] font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums`}
+          >
+            {ratePill === 'VES'
+              ? formatCurrency(heroTotalVes, 'VES', { hide })
+              : formatCurrency(heroTotalUsd, 'USD', {
+                  hide,
+                  spaceAfterSymbol: true,
+                })}
           </div>
 
           {/* Always USD */}
@@ -331,10 +355,11 @@ export default function InicioPage() {
             {activeRateText}
           </div>
 
-          {/* Rate Reference Pills: changes ONLY Mi balance calculation rate, keeping $ */}
-          <div className="pt-2 flex items-center justify-center gap-2">
-            {(['USD', 'EUR', 'USDT'] as BalanceRatePill[]).map((pill) => {
+          {/* Rate Reference Pills: Bs (before USD), USD, EUR, USDT */}
+          <div className="pt-2 flex items-center justify-center gap-1.5 flex-wrap">
+            {(['VES', 'USD', 'EUR', 'USDT'] as BalanceRatePill[]).map((pill) => {
               const active = ratePill === pill;
+              const label = pill === 'VES' ? 'Bs' : pill;
               return (
                 <button
                   key={pill}
@@ -347,7 +372,7 @@ export default function InicioPage() {
                   }`}
                 >
                   <CurrencyFlagBadge currency={pill} size="xs" />
-                  <span>{pill}</span>
+                  <span>{label}</span>
                 </button>
               );
             })}
@@ -441,7 +466,7 @@ export default function InicioPage() {
           </Link>
         </div>
 
-        {/* Mis balances — Only Bolívares & Dólares */}
+        {/* Mis balances — Bolívares, Dólares & USDT */}
         <section className="space-y-3">
           <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
             Mis balances
@@ -505,6 +530,30 @@ export default function InicioPage() {
               <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-300">
                 <span>Detalles</span>
                 <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+              </div>
+            </button>
+
+            {/* USDT */}
+            <button
+              type="button"
+              onClick={() => setDetailSheetCurrency('USDT')}
+              className="col-span-2 text-left rounded-[22px] bg-white border border-slate-200/70 shadow-sm p-4 flex items-center justify-between gap-3 hover:border-[var(--acc-border)] transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <CurrencyFlagBadge currency="USDT" size="sm" />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-slate-800">USDT</div>
+                  <div className="text-xs text-slate-400 tabular-nums">
+                    ≈ {formatCurrency(usdtEquivalentUsd, 'USD', { hide })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-xl font-extrabold text-slate-900 tabular-nums">
+                  {formatCurrency(currencyTotals.USDT, 'USDT', { hide })}
+                </span>
+                <ChevronRight className="w-4 h-4 text-slate-400" />
               </div>
             </button>
           </div>
@@ -777,6 +826,8 @@ export default function InicioPage() {
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
                   {detailSheetCurrency === 'VES'
                     ? 'Cuenta en Bolívares'
+                    : detailSheetCurrency === 'USDT'
+                    ? 'Cuenta en USDT'
                     : 'Cuenta en Dólares'}
                 </h3>
               </div>

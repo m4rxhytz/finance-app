@@ -74,7 +74,8 @@ function CuentasContent() {
     }
   }, [searchParams]);
 
-  const ratePill: BalanceRatePill = settings.balanceRatePill || 'USD';
+  const rawRatePill: BalanceRatePill = settings.balanceRatePill || 'USD';
+  const ratePill: 'USD' | 'EUR' | 'USDT' = rawRatePill === 'VES' ? 'USD' : rawRatePill;
   const hide = settings.hideBalances;
 
   const filteredAccounts = useMemo(() => {

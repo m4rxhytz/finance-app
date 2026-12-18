@@ -31,10 +31,14 @@ export const metadata: Metadata = {
     icon: '/icon.svg',
     apple: '/icon-192.png',
   },
+  other: {
+    'color-scheme': 'light only',
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: '#F5F5F7',
+  colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,

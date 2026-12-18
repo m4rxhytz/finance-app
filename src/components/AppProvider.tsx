@@ -19,7 +19,7 @@ import {
   getTodayIsoDate,
   processDueScheduledTransactions,
 } from '@/lib/db';
-import { showToast } from '@/components/DialogHost';
+import { closeActiveDialog, showToast } from '@/components/DialogHost';
 import { DEFAULT_FALLBACK_RATES, fetchLiveRatesClient } from '@/lib/rates';
 import type {
   Account,
@@ -101,6 +101,12 @@ export function useApp() {
     throw new Error('useApp debe usarse dentro de AppProvider');
   }
   return ctx;
+}
+
+declare global {
+  interface Window {
+    __financeHandleBack?: () => boolean;
+  }
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -349,6 +355,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const closeBankScan = useCallback(() => {
     setBankScanOpen(false);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.__financeHandleBack = () => {
+      if (closeActiveDialog()) return true;
+      if (quickEntryOpen) {
+        closeQuickEntry();
+        return true;
+      }
+      if (accountModalOpen) {
+        closeAccountModal();
+        return true;
+      }
+      if (bankScanOpen) {
+        closeBankScan();
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete window.__financeHandleBack;
+    };
+  }, [
+    quickEntryOpen,
+    accountModalOpen,
+    bankScanOpen,
+    closeQuickEntry,
+    closeAccountModal,
+    closeBankScan,
+  ]);
 
   const installPwa = useCallback(async () => {
     if (!installPrompt) return false;

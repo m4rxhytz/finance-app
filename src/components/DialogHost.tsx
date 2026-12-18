@@ -75,6 +75,14 @@ export function alertDialog(opts: Omit<ConfirmOptions, 'showCancel'>): Promise<b
   return confirmDialog({ confirmText: 'Entendido', ...opts, showCancel: false });
 }
 
+export function closeActiveDialog(): boolean {
+  const active = store.dialog;
+  if (!active) return false;
+  emit({ dialog: null });
+  active.resolve(false);
+  return true;
+}
+
 export function showToast(message: string, type: ToastType = 'success', durationMs = 2600) {
   const id = ++seq;
   emit({ toasts: [...store.toasts.slice(-2), { id, message, type }] });

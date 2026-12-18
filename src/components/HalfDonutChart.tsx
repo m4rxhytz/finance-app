@@ -44,9 +44,6 @@ export function HalfDonutChart({
   const total = valid.reduce((sum, s) => sum + s.value, 0);
   const halfCirc = Math.PI * r;
   const capT = strokeWidth / 2 / halfCirc;
-  const edgeInset = capT + 2.5 / halfCirc;
-
-  let acc = 0;
 
   return (
     <div
@@ -84,29 +81,31 @@ export function HalfDonutChart({
 
         {total > 0 &&
           valid.length > 1 &&
-          valid.map((seg, idx) => {
-            const frac = seg.value / total;
-            const rawStart = acc;
-            const rawEnd = Math.min(1, acc + frac);
-            acc = rawEnd;
-            let t0 = idx === 0 ? rawStart : rawStart + edgeInset;
-            let t1 = idx === valid.length - 1 ? rawEnd : rawEnd - edgeInset;
-            if (t1 <= t0) {
-              const mid = (rawStart + rawEnd) / 2;
-              t0 = Math.max(0, mid - 0.0005);
-              t1 = Math.min(1, mid + 0.0005);
-            }
-            return (
-              <path
-                key={seg.id}
-                d={arcPath(t0, t1)}
-                fill="none"
-                stroke={seg.color}
-                strokeWidth={strokeWidth}
-                strokeLinecap="round"
-              />
-            );
-          })}
+          (() => {
+            const gapT = 6 / halfCirc; // 6px visual gap between adjacent rounded caps
+            const sepT = Math.min(2 * capT + gapT, 0.85 / (valid.length - 1));
+            const usable = Math.max(0, 1 - (valid.length - 1) * sepT);
+            let cursor = 0;
+
+            return valid.map((seg) => {
+              const frac = seg.value / total;
+              const segLen = usable * frac;
+              const t0 = Math.min(1, cursor);
+              const t1 = Math.min(1, t0 + Math.max(0.0006, segLen));
+              cursor = t0 + segLen + sepT;
+
+              return (
+                <path
+                  key={seg.id}
+                  d={arcPath(t0, t1)}
+                  fill="none"
+                  stroke={seg.color}
+                  strokeWidth={strokeWidth}
+                  strokeLinecap="round"
+                />
+              );
+            });
+          })()}
       </svg>
 
       {children && (

@@ -220,7 +220,7 @@ export function convertAccountsToUsdAtRate(
   usdTotal: number,
   usdtTotal: number,
   eurTotal: number,
-  ratePill: 'USD' | 'EUR' | 'USDT',
+  ratePill: 'VES' | 'USD' | 'EUR' | 'USDT',
   rates: ExchangeRates
 ): number {
   const selectedRate =
@@ -245,6 +245,20 @@ export function convertAccountsToUsdAtRate(
   const eurAsUsd = ratePill === 'EUR' ? eurTotal : (eurTotal * safeEur) / safeSelected;
 
   const total = usdTotal + vesAsUsd + usdtAsUsd + eurAsUsd;
+  return Number.isFinite(total) ? total : 0;
+}
+
+export function convertAccountsToVes(
+  vesTotal: number,
+  usdTotal: number,
+  usdtTotal: number,
+  eurTotal: number,
+  rates: ExchangeRates
+): number {
+  const bcvUsd = rates.bcvUsd > 0 ? rates.bcvUsd : 1;
+  const bcvEur = rates.bcvEur > 0 ? rates.bcvEur : bcvUsd * 1.07;
+  const usdt = rates.usdtBinance > 0 ? rates.usdtBinance : bcvUsd;
+  const total = vesTotal + usdTotal * bcvUsd + eurTotal * bcvEur + usdtTotal * usdt;
   return Number.isFinite(total) ? total : 0;
 }
 

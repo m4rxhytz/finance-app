@@ -10,7 +10,7 @@
 /* ===== Paletas de Color (Base: Grafito y Carbón) ===== */
 :root,
 [data-palette="graphite"] {
-  color-scheme: light;
+  color-scheme: light only;
   --acc-primary: #18181B;
   --acc-on-primary: #FAFAFA;
   --acc-strong: #27272A;
@@ -125,6 +125,11 @@ html.dark[data-palette="purple"] {
   --hero-bg: radial-gradient(ellipse 110% 70% at 50% -10%, rgba(139, 92, 246, 0.30), rgba(14, 14, 16, 0) 78%);
   --spark-light: #6D28D9;
   --spark-dark: #C4B5FD;
+}
+
+html,
+body {
+  color-scheme: light only;
 }
 
 body {

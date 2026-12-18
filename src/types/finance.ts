@@ -6,7 +6,7 @@ export type AccountGroup = 'national' | 'international' | 'crypto' | 'cash';
 
 export type RatePreference = 'bcv' | 'usdt' | 'custom';
 
-export type BalanceRatePill = 'USD' | 'EUR' | 'USDT';
+export type BalanceRatePill = 'VES' | 'USD' | 'EUR' | 'USDT';
 
 export type TransactionType = 'expense' | 'income' | 'transfer';
 

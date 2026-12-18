@@ -518,7 +518,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finance v1.0 · Modo Local
+        Finance v2.0 · Modo Local
       </div>
 
       {/* Focused Sub-Panel Modal */}

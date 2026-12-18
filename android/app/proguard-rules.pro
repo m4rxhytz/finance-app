@@ -7,6 +7,7 @@
 -keep class com.finanzasve.app.** { *; }
 -keep class org.apache.cordova.** { *; }
 -keep class androidx.core.content.FileProvider { *; }
+-keep class androidx.webkit.** { *; }
 -keepattributes *Annotation*
 -keepattributes Signature
 -dontwarn org.apache.cordova.**
