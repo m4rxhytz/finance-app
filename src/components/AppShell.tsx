@@ -46,6 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     accountModalOpen,
     editingAccount,
     closeAccountModal,
+    updateInfo,
   } = useApp();
 
   const [fabMenuOpen, setFabMenuOpen] = useState(false);
@@ -349,13 +350,19 @@ export function AppShell({ children }: { children: ReactNode }) {
                   className="flex flex-col items-center justify-center gap-1"
                 >
                   <div
-                    className={`px-4 py-1 rounded-full transition ${
+                    className={`relative px-4 py-1 rounded-full transition ${
                       active
                         ? 'bg-[var(--acc-soft-bg)] text-[var(--acc-soft-text)]'
                         : 'text-slate-500 dark:text-zinc-400'
                     }`}
                   >
                     <Icon className="w-5 h-5" />
+                    {tab.href === '/menu' && updateInfo?.hasUpdate && (
+                      <span
+                        className="absolute top-0.5 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"
+                        aria-label="Actualización disponible"
+                      />
+                    )}
                   </div>
                   <span
                     className={`text-[11px] font-medium ${

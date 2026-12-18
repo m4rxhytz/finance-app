@@ -21,6 +21,7 @@ import {
 } from '@/lib/db';
 import { closeActiveDialog, showToast } from '@/components/DialogHost';
 import { DEFAULT_FALLBACK_RATES, fetchLiveRatesClient } from '@/lib/rates';
+import { checkForAppUpdate, type UpdateCheckResult } from '@/lib/app-updater';
 import type {
   Account,
   AppSettings,
@@ -91,6 +92,9 @@ interface AppContextValue {
   closeBankScan: () => void;
   canInstallPwa: boolean;
   installPwa: () => Promise<boolean>;
+  updateInfo: UpdateCheckResult | null;
+  updateChecking: boolean;
+  checkForUpdates: (silent?: boolean) => Promise<UpdateCheckResult | null>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -122,6 +126,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const autoScanPromptedRef = useRef(false);
   const ratesFetchingRef = useRef(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const updateCheckingRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -386,6 +393,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
     closeBankScan,
   ]);
 
+  const checkForUpdates = useCallback(async (silent = false) => {
+    if (updateCheckingRef.current) return null;
+    updateCheckingRef.current = true;
+    setUpdateChecking(true);
+    try {
+      const result = await checkForAppUpdate();
+      setUpdateInfo(result);
+      return result;
+    } catch {
+      if (!silent) {
+        showToast('No se pudo verificar actualizaciones. Revisa tu conexión.', 'error');
+      }
+      return null;
+    } finally {
+      updateCheckingRef.current = false;
+      setUpdateChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setTimeout(() => {
+      checkForUpdates(true);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [ready, checkForUpdates]);
+
+  useEffect(() => {
+    if (!ready || typeof document === 'undefined') return;
+    const onVis = () => {
+      if (document.visibilityState !== 'visible') return;
+      const lastMs = updateInfo?.checkedAt ? Date.parse(updateInfo.checkedAt) : 0;
+      if (!lastMs || Date.now() - lastMs > 6 * 60 * 60 * 1000) {
+        checkForUpdates(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [ready, updateInfo?.checkedAt, checkForUpdates]);
+
   const installPwa = useCallback(async () => {
     if (!installPrompt) return false;
     await installPrompt.prompt();
@@ -432,6 +479,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     closeBankScan,
     canInstallPwa: Boolean(installPrompt),
     installPwa,
+    updateInfo,
+    updateChecking,
+    checkForUpdates,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

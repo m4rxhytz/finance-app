@@ -1,27 +1,140 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
   Calculator,
+  CheckCircle2,
+  ChevronRight,
   CreditCard,
   Database,
   Download,
   HandCoins,
+  RefreshCw,
   Repeat,
   Settings,
+  ShieldAlert,
   ShoppingCart,
   Tag,
   Target,
   User,
   Wallet,
+  X,
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
+import { showToast } from '@/components/DialogHost';
+import {
+  downloadAndInstallUpdate,
+  formatBytesMb,
+  getInstalledAppVersion,
+  installCachedUpdate,
+  openInstallPermissionSettings,
+} from '@/lib/app-updater';
 import { exportTransactionsCsv } from '@/lib/db';
 
 export default function MenuPage() {
-  const { settings, transactions, accounts, categories } = useApp();
+  const {
+    settings,
+    transactions,
+    accounts,
+    categories,
+    updateInfo,
+    updateChecking,
+    checkForUpdates,
+  } = useApp();
+
+  const [installedVersion, setInstalledVersion] = useState('2.0');
+  const [updateSheetOpen, setUpdateSheetOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadPct, setDownloadPct] = useState(0);
+  const [needsInstallPerm, setNeedsInstallPerm] = useState(false);
+  const [cachedApkName, setCachedApkName] = useState('');
+  const [updateError, setUpdateError] = useState('');
+
+  useEffect(() => {
+    getInstalledAppVersion().then((v) => {
+      setInstalledVersion((v.versionName || '2.0').replace(/^v/i, ''));
+    });
+  }, []);
+
+  const currentVersion = updateInfo?.currentVersion || installedVersion;
+
+  const openUpdateSheet = () => {
+    setUpdateError('');
+    setUpdateSheetOpen(true);
+    const lastMs = updateInfo?.checkedAt ? Date.parse(updateInfo.checkedAt) : 0;
+    if (!updateInfo || !lastMs || Date.now() - lastMs > 5 * 60 * 1000) {
+      checkForUpdates(true);
+    }
+  };
+
+  const handleDownloadAndInstall = async () => {
+    if (!updateInfo?.apkUrl || downloading) return;
+    setUpdateError('');
+    setNeedsInstallPerm(false);
+    setDownloading(true);
+    setDownloadPct(0);
+    try {
+      const res = await downloadAndInstallUpdate(
+        updateInfo.apkUrl,
+        updateInfo.apkName,
+        (ev) => setDownloadPct(ev.percent)
+      );
+      if (res.status === 'needs_permission') {
+        setCachedApkName(res.filename);
+        setNeedsInstallPerm(true);
+        showToast('Activa el permiso para instalar actualizaciones', 'warning', 3500);
+      } else if (res.status === 'installing') {
+        setCachedApkName(res.filename);
+        showToast('Abriendo instalador de Android...', 'success');
+      } else {
+        showToast('Descarga abierta en el navegador', 'info');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error al descargar la actualización.';
+      setUpdateError(msg);
+      showToast('No se pudo descargar la actualización', 'error');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleGrantPermission = async () => {
+    try {
+      await openInstallPermissionSettings();
+    } catch {
+      showToast('Abre Ajustes > Aplicaciones > Finance > Instalar apps', 'info', 4000);
+    }
+  };
+
+  const handleRetryCachedInstall = async () => {
+    if (!cachedApkName) return;
+    setUpdateError('');
+    try {
+      const res = await installCachedUpdate(cachedApkName);
+      if (res.status === 'needs_permission') {
+        showToast('Aún falta activar el permiso de instalación', 'warning');
+      } else {
+        setNeedsInstallPerm(false);
+        showToast('Abriendo instalador de Android...', 'success');
+      }
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : 'Error al abrir el instalador.');
+    }
+  };
+
+  const formattedCheckedAt = (() => {
+    if (!updateInfo?.checkedAt) return '';
+    const ts = Date.parse(updateInfo.checkedAt);
+    if (!Number.isFinite(ts)) return '';
+    return new Date(ts).toLocaleTimeString('es-VE', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  })();
 
   const handleExportCsv = () => {
     const csv = exportTransactionsCsv(transactions, accounts, categories);
@@ -130,6 +243,49 @@ export default function MenuPage() {
         </Link>
       </div>
 
+      {/* Actualizaciones automáticas (in-app) */}
+      <button
+        type="button"
+        onClick={openUpdateSheet}
+        className={`w-full text-left rounded-[20px] border p-4 flex items-center justify-between gap-3 transition shadow-sm ${
+          updateInfo?.hasUpdate
+            ? 'bg-[var(--acc-soft-bg)] border-[var(--acc-border)]'
+            : 'bg-white border-slate-200 hover:border-[var(--acc-border)]'
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span
+            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+              updateInfo?.hasUpdate
+                ? 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)]'
+                : 'bg-slate-100 text-slate-700'
+            }`}
+          >
+            <RefreshCw className={`w-5 h-5 ${updateChecking ? 'animate-spin' : ''}`} />
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-slate-900 truncate">
+                {updateInfo?.hasUpdate ? 'Actualización disponible' : 'Actualizaciones'}
+              </span>
+              {updateInfo?.hasUpdate && (
+                <span className="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500 text-white tabular-nums">
+                  v{updateInfo.latestVersion}
+                </span>
+              )}
+            </div>
+            <div className="text-xs text-slate-500 truncate mt-0.5">
+              {updateChecking
+                ? 'Buscando actualizaciones...'
+                : updateInfo?.hasUpdate
+                ? `Tu versión: v${currentVersion} · Toca para actualizar`
+                : `Finance v${currentVersion} · ${updateInfo ? 'Al día' : 'Toca para buscar'}`}
+            </div>
+          </div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+      </button>
+
       {/* Gestión financiera */}
       <section className="space-y-4">
         <h3 className="text-lg font-bold text-slate-900 dark:text-white">
@@ -194,6 +350,189 @@ export default function MenuPage() {
           </button>
         </div>
       </section>
+
+      {/* Bottom Sheet: Actualizaciones de Finance */}
+      {updateSheetOpen && (
+        <div
+          onClick={() => {
+            if (!downloading) setUpdateSheetOpen(false);
+          }}
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] fin-fade-in flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="fin-sheet-in w-full sm:max-w-md bg-white border border-slate-200/80 rounded-t-[28px] sm:rounded-[28px] px-5 pt-3 space-y-4 max-h-[85vh] overflow-y-auto shadow-2xl"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 22px)' }}
+          >
+            <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto sm:hidden" />
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-2xl bg-[var(--acc-soft-bg)] text-[var(--acc-soft-text)] flex items-center justify-center">
+                  <RefreshCw className={`w-4 h-4 ${updateChecking ? 'animate-spin' : ''}`} />
+                </span>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Actualizaciones de Finance
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={() => setUpdateSheetOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 active:scale-95 transition disabled:opacity-50"
+                aria-label="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Version Comparison */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5">
+                <div className="text-[11px] font-semibold text-slate-400">
+                  Versión instalada
+                </div>
+                <div className="text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">
+                  v{currentVersion}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5">
+                <div className="text-[11px] font-semibold text-slate-400">
+                  Última versión
+                </div>
+                <div className="text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">
+                  {updateChecking && !updateInfo
+                    ? '...'
+                    : updateInfo
+                    ? `v${updateInfo.latestVersion}`
+                    : '—'}
+                </div>
+              </div>
+            </div>
+
+            {/* Status Block */}
+            {updateChecking && !updateInfo ? (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 text-center text-xs text-slate-500 font-medium">
+                Consultando la última versión disponible...
+              </div>
+            ) : updateInfo?.hasUpdate ? (
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-[var(--acc-soft-bg)]/60 border border-[var(--acc-border)] p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-extrabold text-slate-900">
+                      {updateInfo.releaseTitle}
+                    </span>
+                    {updateInfo.apkSizeBytes > 0 && (
+                      <span className="text-[11px] font-bold text-slate-600 tabular-nums shrink-0">
+                        {formatBytesMb(updateInfo.apkSizeBytes)}
+                      </span>
+                    )}
+                  </div>
+                  {updateInfo.releaseNotes && (
+                    <p className="text-xs leading-relaxed text-slate-600 whitespace-pre-line max-h-40 overflow-y-auto">
+                      {updateInfo.releaseNotes}
+                    </p>
+                  )}
+                </div>
+
+                {downloading && (
+                  <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                      <span>Descargando actualización...</span>
+                      <span className="tabular-nums">{downloadPct}%</span>
+                    </div>
+                    <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[var(--acc-primary)] transition-all duration-150"
+                        style={{ width: `${downloadPct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {needsInstallPerm && (
+                  <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 space-y-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="text-xs text-amber-900 leading-relaxed">
+                        <span className="font-bold">Un último paso:</span> activa{' '}
+                        <em>Permitir instalar apps desconocidas</em> para que Finance pueda
+                        aplicar la actualización automáticamente.
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2">
+                      <button
+                        type="button"
+                        onClick={handleGrantPermission}
+                        className="w-full py-2.5 rounded-xl bg-amber-600 text-white text-xs font-bold active:scale-[0.99] transition"
+                      >
+                        1. Activar permiso de instalación
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRetryCachedInstall}
+                        className="w-full py-2.5 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold active:scale-[0.99] transition"
+                      >
+                        2. Instalar actualización descargada
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {updateError && (
+                  <div className="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                    {updateError}
+                  </div>
+                )}
+
+                {!needsInstallPerm && (
+                  <button
+                    type="button"
+                    disabled={downloading}
+                    onClick={handleDownloadAndInstall}
+                    className="w-full h-12 rounded-2xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-60"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>
+                      {downloading
+                        ? `Descargando ${downloadPct}%...`
+                        : 'Descargar e instalar ahora'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-emerald-900">
+                      Tu app está actualizada
+                    </div>
+                    <div className="text-[11px] text-emerald-700">
+                      {formattedCheckedAt
+                        ? `Última comprobación: ${formattedCheckedAt}`
+                        : 'No hay actualizaciones pendientes.'}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={updateChecking}
+                  onClick={() => checkForUpdates(false)}
+                  className="w-full h-12 rounded-2xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-4 h-4 ${updateChecking ? 'animate-spin' : ''}`} />
+                  <span>
+                    {updateChecking ? 'Buscando...' : 'Buscar actualizaciones'}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -48,7 +48,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
-| **Finance v2.0** | `v2.0.0` | Semicírculo de cuentas sin solapamiento, navegación con botón Atrás corregida en Android, bloqueo estricto de modo claro (incluso con el sistema en modo oscuro), selector `Bs` antes de `USD` en *Mi balance* y tarjeta de **USDT** en *Mis balances*. |
+| **Finance v2.0** | `v2.0.0` | Actualizador automático integrado en *Menú* (comprueba y descarga/instala nuevas versiones desde GitHub Releases sin salir de la app), *Asistente* en modo Próximamente, semicírculo de cuentas sin solapamiento, botón Atrás corregido, modo claro estricto, selector `Bs` antes de `USD` y tarjeta de **USDT** en *Mis balances*. |
 | **Finance v1.0** | `v1.0.0` | Versión 1.0 optimizada con R8 (`2.80 MB`), sin `QUERY_ALL_PACKAGES`, `applicationId` limpio (`com.financeve.app`), Perfil con foto/nombre editable, tasas automáticas y modales estilizados. |
 | Finanzas Beta 4 | `v0.5-beta4` | Escáner nativo de apps financieras, gráfica dinámica de 30 días, paleta Grafito y Carbón y avisos de límite de saldo. |
 | Finanzas Beta 3 | `v0.4-beta3` | Programación automática con fecha y hora integrada dentro del registro de movimientos. |
