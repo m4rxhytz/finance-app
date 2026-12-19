@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '4.0';
+const FALLBACK_VERSION = '4.1';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -22,6 +22,10 @@ interface AppUpdaterNative {
   installCachedApk(opts: {
     filename: string;
   }): Promise<{ status: 'installing' | 'needs_permission'; filename: string }>;
+  notifyUpdateAvailable(opts: {
+    latestVersion: string;
+    releaseTitle?: string;
+  }): Promise<{ notified: boolean }>;
   addListener(
     eventName: 'downloadProgress',
     listenerFunc: (data: DownloadProgressEvent) => void
@@ -122,6 +126,18 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '4.1.0',
+    title: 'Finance v4.1',
+    publishedAt: '',
+    summary: 'Notificaciones automáticas cuando hay nuevas versiones disponibles.',
+    items: [
+      {
+        title: 'Notificaciones de nuevas actualizaciones',
+        text: 'Ahora recibirás una notificación automática cuando salga una nueva versión de Finance (sin avisos repetidos para la misma versión).',
+      },
+    ],
+  },
   {
     version: '4.0.0',
     title: 'Finance v4.0',
@@ -251,10 +267,10 @@ export async function getInstalledAppVersion(): Promise<{
     try {
       return await AppUpdater.getInstalledVersion();
     } catch {
-      return { versionName: FALLBACK_VERSION, versionCode: 4 };
+      return { versionName: FALLBACK_VERSION, versionCode: 5 };
     }
   }
-  return { versionName: FALLBACK_VERSION, versionCode: 4 };
+  return { versionName: FALLBACK_VERSION, versionCode: 5 };
 }
 
 export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
@@ -296,6 +312,13 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
     const hasUpdate = Boolean(
       apkAsset?.browser_download_url && compareSemver(latestVersion, currentVersion) > 0
     );
+
+    if (hasUpdate && Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
+      AppUpdater.notifyUpdateAvailable({
+        latestVersion,
+        releaseTitle: data.name || `Finance v${latestVersion}`,
+      }).catch(() => undefined);
+    }
 
     const parsedChangelog: ReleaseChangelogEntry[] = stable.map((rel) => {
       const ver = (rel.tag_name || '').replace(/^v/i, '');

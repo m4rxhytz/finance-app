@@ -34,9 +34,14 @@ public final class RatesSyncHelper {
     public static final String KEY_NOTIF_ENABLED = "notificationsEnabled";
     public static final String KEY_NOTIF_ASKED = "notif_perm_asked";
     public static final String CHANNEL_ID = "finance_rates_channel";
+    public static final String UPDATE_CHANNEL_ID = "finance_updates_channel";
+    public static final String KEY_LAST_NOTIFIED_UPDATE = "last_notified_update_version";
     public static final int NOTIFICATION_ID = 3001;
+    public static final int UPDATE_NOTIFICATION_ID = 3002;
     public static final int JOB_ID = 3001;
     private static final long INTERVAL_MS = 6L * 60L * 60L * 1000L;
+    private static final String GITHUB_LATEST_RELEASE_URL =
+        "https://api.github.com/repos/m4rxhytz/finance-app/releases/latest";
 
     public static class RateSnapshot {
         public double bcvUsd;
@@ -102,7 +107,7 @@ public final class RatesSyncHelper {
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "FinanceApp/4.0");
+            conn.setRequestProperty("User-Agent", "FinanceApp/4.1");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }
@@ -343,5 +348,146 @@ public final class RatesSyncHelper {
 
         NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, builder.build());
         return true;
+    }
+
+    private static int[] parseSemverParts(String raw) {
+        String cleaned = (raw == null ? "" : raw.trim()).replaceFirst("^[vV]", "");
+        int sep = cleaned.indexOf('-');
+        if (sep >= 0) cleaned = cleaned.substring(0, sep);
+        sep = cleaned.indexOf('+');
+        if (sep >= 0) cleaned = cleaned.substring(0, sep);
+        String[] parts = cleaned.split("\\.");
+        int[] out = new int[]{0, 0, 0};
+        for (int i = 0; i < 3 && i < parts.length; i++) {
+            try {
+                int n = Integer.parseInt(parts[i].trim());
+                out[i] = Math.max(0, n);
+            } catch (Exception ignored) {
+                out[i] = 0;
+            }
+        }
+        return out;
+    }
+
+    private static int compareSemver(String a, String b) {
+        int[] pa = parseSemverParts(a);
+        int[] pb = parseSemverParts(b);
+        for (int i = 0; i < 3; i++) {
+            if (pa[i] != pb[i]) return pa[i] - pb[i];
+        }
+        return 0;
+    }
+
+    private static void ensureUpdateChannel(Context ctx) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            if (nm == null) return;
+            NotificationChannel existing = nm.getNotificationChannel(UPDATE_CHANNEL_ID);
+            if (existing == null) {
+                NotificationChannel ch = new NotificationChannel(
+                    UPDATE_CHANNEL_ID,
+                    "Actualizaciones de la app",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                );
+                ch.setDescription("Avisos cuando hay una nueva versión de Finance disponible.");
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
+    public static boolean postUpdateNotificationIfNew(
+        Context ctx,
+        String latestVersion,
+        String releaseTitle
+    ) {
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            if (!areNotificationsEnabled(appCtx)) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(appCtx, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                    return false;
+                }
+            }
+
+            String cleanLatest = (latestVersion == null ? "" : latestVersion.trim())
+                .replaceFirst("^[vV]", "");
+            if (cleanLatest.isEmpty()) return false;
+
+            String installedVersion = appCtx.getPackageManager()
+                .getPackageInfo(appCtx.getPackageName(), 0).versionName;
+            if (installedVersion == null) installedVersion = "0.0.0";
+            if (compareSemver(cleanLatest, installedVersion) <= 0) {
+                return false;
+            }
+
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String lastNotified = prefs.getString(KEY_LAST_NOTIFIED_UPDATE, "");
+            if (cleanLatest.equals(lastNotified)) {
+                return false;
+            }
+
+            ensureUpdateChannel(appCtx);
+
+            String displayTitle = (releaseTitle != null && !releaseTitle.trim().isEmpty())
+                ? releaseTitle.trim()
+                : ("Finance v" + cleanLatest);
+            String body = "Ya está disponible " + displayTitle
+                + ". Abre Menú > Actualizaciones para descargarla.";
+
+            Intent openIntent = new Intent(appCtx, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                piFlags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getActivity(appCtx, 1, openIntent, piFlags);
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(appCtx, UPDATE_CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("Finance: nueva actualización disponible")
+                .setContentText(body)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(pi);
+
+            NotificationManagerCompat.from(appCtx).notify(UPDATE_NOTIFICATION_ID, builder.build());
+            prefs.edit().putString(KEY_LAST_NOTIFIED_UPDATE, cleanLatest).apply();
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public static boolean checkAndNotifyAppUpdate(Context ctx) {
+        try {
+            String json = httpGet(GITHUB_LATEST_RELEASE_URL);
+            if (json == null || json.isEmpty()) return false;
+            JSONObject obj = new JSONObject(json);
+            if (obj.optBoolean("draft", false) || obj.optBoolean("prerelease", false)) {
+                return false;
+            }
+            String tagName = obj.optString("tag_name", "");
+            String releaseName = obj.optString("name", "");
+            JSONArray assets = obj.optJSONArray("assets");
+            boolean hasApk = false;
+            if (assets != null) {
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject asset = assets.optJSONObject(i);
+                    if (asset == null) continue;
+                    String name = asset.optString("name", "");
+                    String url = asset.optString("browser_download_url", "");
+                    if (name.toLowerCase(Locale.US).endsWith(".apk") && !url.isEmpty()) {
+                        hasApk = true;
+                        break;
+                    }
+                }
+            }
+            if (!hasApk) return false;
+            return postUpdateNotificationIfNew(ctx, tagName, releaseName);
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 }

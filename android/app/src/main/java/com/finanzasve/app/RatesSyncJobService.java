@@ -18,6 +18,11 @@ public class RatesSyncJobService extends JobService {
                     && RatesSyncHelper.areNotificationsEnabled(getApplicationContext())) {
                     RatesSyncHelper.postRateNotification(getApplicationContext(), snap);
                 }
+                try {
+                    if (!cancelled) {
+                        RatesSyncHelper.checkAndNotifyAppUpdate(getApplicationContext());
+                    }
+                } catch (Exception ignored) {}
             } catch (Exception ignored) {
             } finally {
                 jobFinished(params, false);

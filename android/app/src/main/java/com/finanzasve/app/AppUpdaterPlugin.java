@@ -132,7 +132,7 @@ public class AppUpdaterPlugin extends Plugin {
                     conn.setInstanceFollowRedirects(false);
                     conn.setConnectTimeout(15000);
                     conn.setReadTimeout(30000);
-                    conn.setRequestProperty("User-Agent", "FinanceApp-Updater/4.0");
+                    conn.setRequestProperty("User-Agent", "FinanceApp-Updater/4.1");
                     conn.setRequestProperty("Accept", "application/octet-stream, */*");
                     conn.connect();
 
@@ -281,6 +281,26 @@ public class AppUpdaterPlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("No se pudo abrir el instalador: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void notifyUpdateAvailable(PluginCall call) {
+        try {
+            String latestVersion = call.getString("latestVersion", "");
+            String releaseTitle = call.getString("releaseTitle", "");
+            boolean notified = RatesSyncHelper.postUpdateNotificationIfNew(
+                getContext().getApplicationContext(),
+                latestVersion,
+                releaseTitle
+            );
+            JSObject ret = new JSObject();
+            ret.put("notified", notified);
+            call.resolve(ret);
+        } catch (Exception e) {
+            JSObject ret = new JSObject();
+            ret.put("notified", false);
+            call.resolve(ret);
         }
     }
 }
