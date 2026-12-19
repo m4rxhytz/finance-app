@@ -107,7 +107,7 @@ public final class RatesSyncHelper {
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "FinanceApp/4.1");
+            conn.setRequestProperty("User-Agent", "FinanceApp/4.5");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }

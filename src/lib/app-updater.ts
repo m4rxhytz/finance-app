@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '4.1';
+const FALLBACK_VERSION = '4.5';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -126,6 +126,30 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '4.5.0',
+    title: 'Finance v4.5',
+    publishedAt: '',
+    summary: 'Monedas editables en Mi balance, logos oficiales de criptomonedas y variación en vivo.',
+    items: [
+      {
+        title: 'Editor de monedas del balance',
+        text: 'Desde Ajustes > Monedas del balance o Inicio > Ajustes > Monedas puedes quitar Bs, USD, EUR o USDT, reordenarlos y agregar criptomonedas populares.',
+      },
+      {
+        title: 'Logos oficiales de criptomonedas',
+        text: 'Incluye los logos oficiales locales de USDT, BTC, ETH, SOL, BNB, USDC, XRP, TRX, TON, LTC y DOGE.',
+      },
+      {
+        title: 'Precios en vivo y variación Subió / Bajó',
+        text: 'Muestra el precio actualizado y si subió o bajó tanto en divisas (USD, EUR, USDT) como en criptomonedas desde Binance y CoinGecko.',
+      },
+      {
+        title: 'Notificaciones limpias',
+        text: 'Las notificaciones automáticas de tasas cada 6 horas siguen mostrando únicamente USD, EUR y USDT, sin criptomonedas adicionales.',
+      },
+    ],
+  },
   {
     version: '4.1.0',
     title: 'Finance v4.1',
@@ -267,10 +291,10 @@ export async function getInstalledAppVersion(): Promise<{
     try {
       return await AppUpdater.getInstalledVersion();
     } catch {
-      return { versionName: FALLBACK_VERSION, versionCode: 5 };
+      return { versionName: FALLBACK_VERSION, versionCode: 6 };
     }
   }
-  return { versionName: FALLBACK_VERSION, versionCode: 5 };
+  return { versionName: FALLBACK_VERSION, versionCode: 6 };
 }
 
 export async function checkForAppUpdate(): Promise<UpdateCheckResult> {

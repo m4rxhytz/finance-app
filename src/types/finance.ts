@@ -6,7 +6,24 @@ export type AccountGroup = 'national' | 'international' | 'crypto' | 'cash';
 
 export type RatePreference = 'bcv' | 'usdt' | 'custom';
 
-export type BalanceRatePill = 'VES' | 'USD' | 'EUR' | 'USDT';
+export type CryptoCoinId =
+  | 'BTC'
+  | 'ETH'
+  | 'SOL'
+  | 'BNB'
+  | 'USDC'
+  | 'XRP'
+  | 'TRX'
+  | 'TON'
+  | 'LTC'
+  | 'DOGE';
+
+export type BalanceRatePill = 'VES' | 'USD' | 'EUR' | 'USDT' | CryptoCoinId;
+
+export interface CryptoPriceEntry {
+  priceUsd: number;
+  change24hPct: number;
+}
 
 export type TransactionType = 'expense' | 'income' | 'transfer';
 
@@ -66,6 +83,11 @@ export interface ExchangeRates {
   brechaPct: number;
   updatedAt: string;
   isFallback?: boolean;
+  prevBcvUsd?: number;
+  prevBcvEur?: number;
+  prevUsdtBinance?: number;
+  cryptoPrices?: Partial<Record<CryptoCoinId, CryptoPriceEntry>>;
+  cryptoUpdatedAt?: string;
 }
 
 export interface RatesCacheRecord extends ExchangeRates {
@@ -104,6 +126,7 @@ export interface AppSettings {
   id: 'main';
   displayCurrency: Currency;
   balanceRatePill?: BalanceRatePill;
+  balancePills?: BalanceRatePill[];
   ratePreference: RatePreference;
   hideBalances: boolean;
   hideOnLaunch?: boolean;

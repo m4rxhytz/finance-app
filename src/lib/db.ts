@@ -101,6 +101,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   id: 'main',
   displayCurrency: 'USD',
   balanceRatePill: 'USD',
+  balancePills: ['VES', 'USD', 'EUR', 'USDT'],
   ratePreference: 'bcv',
   hideBalances: false,
   hideOnLaunch: false,

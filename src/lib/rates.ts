@@ -1,4 +1,15 @@
-import type { Currency, ExchangeRates, RatePreference } from '@/types/finance';
+import {
+  BALANCE_PILL_CATALOG,
+  DEFAULT_FALLBACK_CRYPTO_PRICES,
+} from '@/lib/crypto-catalog';
+import type {
+  BalanceRatePill,
+  CryptoCoinId,
+  CryptoPriceEntry,
+  Currency,
+  ExchangeRates,
+  RatePreference,
+} from '@/types/finance';
 
 export const DEFAULT_FALLBACK_RATES: ExchangeRates = {
   bcvUsd: 940.77,
@@ -10,6 +21,8 @@ export const DEFAULT_FALLBACK_RATES: ExchangeRates = {
   brechaPct: 14.36,
   updatedAt: new Date(0).toISOString(),
   isFallback: true,
+  cryptoPrices: { ...DEFAULT_FALLBACK_CRYPTO_PRICES },
+  cryptoUpdatedAt: new Date(0).toISOString(),
 };
 
 interface DolarApiEntry {
@@ -47,11 +60,95 @@ async function fetchJsonWithTimeout<T>(url: string, ms = 7000): Promise<T> {
   }
 }
 
+interface BinanceTicker24h {
+  symbol?: string;
+  lastPrice?: string;
+  priceChangePercent?: string;
+}
+
+type CoinGeckoSimpleResponse = Record<
+  string,
+  { usd?: number; usd_24h_change?: number } | undefined
+>;
+
+export async function fetchLiveCryptoPricesClient(): Promise<
+  Partial<Record<CryptoCoinId, CryptoPriceEntry>> | null
+> {
+  const cryptoItems = BALANCE_PILL_CATALOG.filter((c) => c.kind === 'crypto');
+  const binanceSymbols = cryptoItems
+    .map((c) => c.binanceSymbol)
+    .filter((s): s is string => Boolean(s));
+
+  try {
+    const encoded = encodeURIComponent(JSON.stringify(binanceSymbols));
+    const list = await fetchJsonWithTimeout<BinanceTicker24h[]>(
+      `https://api.binance.com/api/v3/ticker/24hr?symbols=${encoded}`,
+      7000
+    );
+    if (Array.isArray(list) && list.length > 0) {
+      const out: Partial<Record<CryptoCoinId, CryptoPriceEntry>> = {};
+      for (const row of list) {
+        const meta = cryptoItems.find((c) => c.binanceSymbol === row.symbol);
+        if (!meta || meta.kind !== 'crypto') continue;
+        const priceUsd = Number.parseFloat(row.lastPrice || '0');
+        const change24hPct = Number.parseFloat(row.priceChangePercent || '0');
+        if (Number.isFinite(priceUsd) && priceUsd > 0) {
+          out[meta.id as CryptoCoinId] = {
+            priceUsd,
+            change24hPct: Number.isFinite(change24hPct)
+              ? Number(change24hPct.toFixed(2))
+              : 0,
+          };
+        }
+      }
+      if (Object.keys(out).length > 0) return out;
+    }
+  } catch {
+    // Fallback to CoinGecko below
+  }
+
+  try {
+    const ids = cryptoItems
+      .map((c) => c.coingeckoId)
+      .filter((s): s is string => Boolean(s))
+      .join(',');
+    const data = await fetchJsonWithTimeout<CoinGeckoSimpleResponse>(
+      `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(
+        ids
+      )}&vs_currencies=usd&include_24hr_change=true`,
+      7000
+    );
+    if (data && typeof data === 'object') {
+      const out: Partial<Record<CryptoCoinId, CryptoPriceEntry>> = {};
+      for (const meta of cryptoItems) {
+        if (!meta.coingeckoId) continue;
+        const entry = data[meta.coingeckoId];
+        if (entry?.usd && Number.isFinite(entry.usd) && entry.usd > 0) {
+          out[meta.id as CryptoCoinId] = {
+            priceUsd: entry.usd,
+            change24hPct:
+              typeof entry.usd_24h_change === 'number' &&
+              Number.isFinite(entry.usd_24h_change)
+                ? Number(entry.usd_24h_change.toFixed(2))
+                : 0,
+          };
+        }
+      }
+      if (Object.keys(out).length > 0) return out;
+    }
+  } catch {
+    // Both crypto providers unavailable
+  }
+
+  return null;
+}
+
 export async function fetchLiveRatesClient(): Promise<ExchangeRates> {
-  const [dolaresRes, euroRes, usdtRes] = await Promise.allSettled([
+  const [dolaresRes, euroRes, usdtRes, cryptoRes] = await Promise.allSettled([
     fetchJsonWithTimeout<DolarApiEntry[]>('https://ve.dolarapi.com/v1/dolares'),
     fetchJsonWithTimeout<DolarApiEntry>('https://ve.dolarapi.com/v1/euros/oficial'),
     fetchJsonWithTimeout<UsdtVeResponse>('https://www.usdt.com.ve/api/v1/rates/current'),
+    fetchLiveCryptoPricesClient(),
   ]);
 
   let bcvUsd = 0;
@@ -139,6 +236,9 @@ export async function fetchLiveRatesClient(): Promise<ExchangeRates> {
       ? ((finalUsdtBinance - finalBcvUsd) / finalBcvUsd) * 100
       : DEFAULT_FALLBACK_RATES.brechaPct;
 
+  const liveCrypto =
+    cryptoRes.status === 'fulfilled' && cryptoRes.value ? cryptoRes.value : null;
+
   return {
     bcvUsd: Number(finalBcvUsd.toFixed(4)),
     bcvEur: Number(finalBcvEur.toFixed(4)),
@@ -149,6 +249,8 @@ export async function fetchLiveRatesClient(): Promise<ExchangeRates> {
     brechaPct: Number(finalBrecha.toFixed(2)),
     updatedAt: new Date().toISOString(),
     isFallback: !anySuccess,
+    cryptoPrices: liveCrypto ?? undefined,
+    cryptoUpdatedAt: liveCrypto ? new Date().toISOString() : undefined,
   };
 }
 
@@ -220,7 +322,7 @@ export function convertAccountsToUsdAtRate(
   usdTotal: number,
   usdtTotal: number,
   eurTotal: number,
-  ratePill: 'VES' | 'USD' | 'EUR' | 'USDT',
+  ratePill: BalanceRatePill,
   rates: ExchangeRates
 ): number {
   const selectedRate =

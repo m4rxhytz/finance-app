@@ -272,11 +272,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const live = await fetchLiveRatesClient();
       const existing = await db.ratesCache.get('latest');
       // Always preserve the last known live data if offline/fallback
+      const mergedCrypto = {
+        ...DEFAULT_FALLBACK_RATES.cryptoPrices,
+        ...existing?.cryptoPrices,
+        ...(live.cryptoPrices ?? {}),
+      };
+      const mergedCryptoUpdatedAt = live.cryptoUpdatedAt || existing?.cryptoUpdatedAt;
+
       if (!live.isFallback) {
+        const prevBcvUsd =
+          existing?.bcvUsd && Math.abs(live.bcvUsd - existing.bcvUsd) > 0.0001
+            ? existing.bcvUsd
+            : existing?.prevBcvUsd;
+        const prevBcvEur =
+          existing?.bcvEur && Math.abs(live.bcvEur - existing.bcvEur) > 0.0001
+            ? existing.bcvEur
+            : existing?.prevBcvEur;
+        const prevUsdtBinance =
+          existing?.usdtBinance && Math.abs(live.usdtBinance - existing.usdtBinance) > 0.0001
+            ? existing.usdtBinance
+            : existing?.prevUsdtBinance;
+
         await db.ratesCache.put({
           id: 'latest',
           ...live,
           customUsd: existing?.customUsd ?? null,
+          prevBcvUsd,
+          prevBcvEur,
+          prevUsdtBinance,
+          cryptoPrices: mergedCrypto,
+          cryptoUpdatedAt: mergedCryptoUpdatedAt,
         });
         await db.ratesHistory.put({
           date: getTodayIsoDate(),
@@ -286,11 +311,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
           paralelo: live.paralelo,
           updatedAt: live.updatedAt,
         });
+      } else if (live.cryptoPrices && existing) {
+        await db.ratesCache.put({
+          ...existing,
+          cryptoPrices: mergedCrypto,
+          cryptoUpdatedAt: mergedCryptoUpdatedAt,
+        });
       } else if (!existing) {
         await db.ratesCache.put({
           id: 'latest',
           ...live,
           customUsd: null,
+          cryptoPrices: mergedCrypto,
+          cryptoUpdatedAt: mergedCryptoUpdatedAt,
         });
       }
     } catch {
@@ -325,11 +358,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await mergeNativeRatesIntoDb();
         const cached = await db.ratesCache.get('latest');
         const lastMs = cached?.updatedAt ? Date.parse(cached.updatedAt) : 0;
+        const lastCryptoMs = cached?.cryptoUpdatedAt ? Date.parse(cached.cryptoUpdatedAt) : 0;
         const stale =
           !cached ||
           cached.isFallback ||
           !Number.isFinite(lastMs) ||
-          Date.now() - lastMs >= SIX_HOURS_MS;
+          Date.now() - lastMs >= SIX_HOURS_MS ||
+          !cached.cryptoPrices ||
+          !Number.isFinite(lastCryptoMs) ||
+          Date.now() - lastCryptoMs >= 5 * 60 * 1000;
         if (stale) {
           refreshRates();
         }
@@ -339,8 +376,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         runDueScheduled();
       }, 15_000);
       const ratesTimer = window.setInterval(() => {
-        refreshRates();
-      }, SIX_HOURS_MS);
+        if (document.visibilityState === 'visible') {
+          refreshRates();
+        }
+      }, 5 * 60 * 1000);
       return () => {
         window.clearInterval(scheduledTimer);
         window.clearInterval(ratesTimer);
@@ -354,11 +393,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await mergeNativeRatesIntoDb();
       const cached = await db.ratesCache.get('latest');
       const lastMs = cached?.updatedAt ? Date.parse(cached.updatedAt) : 0;
+      const lastCryptoMs = cached?.cryptoUpdatedAt ? Date.parse(cached.cryptoUpdatedAt) : 0;
       const stale =
         !cached ||
         cached.isFallback ||
         !Number.isFinite(lastMs) ||
-        Date.now() - lastMs >= SIX_HOURS_MS;
+        Date.now() - lastMs >= SIX_HOURS_MS ||
+        !cached.cryptoPrices ||
+        !Number.isFinite(lastCryptoMs) ||
+        Date.now() - lastCryptoMs >= 5 * 60 * 1000;
       if (stale) {
         refreshRates();
       }

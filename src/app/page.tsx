@@ -15,6 +15,7 @@ import {
   HelpCircle,
   LayoutGrid,
   Plus,
+  RefreshCw,
   Repeat,
   ShoppingCart,
   Sparkles,
@@ -29,6 +30,14 @@ import { BalanceSparkline, type BalancePoint } from '@/components/BalanceSparkli
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { CurrencyFlagBadge } from '@/components/CurrencyFlagBadge';
 import { HelpSheet } from '@/components/HelpSheet';
+import {
+  DEFAULT_BALANCE_PILLS,
+  DEFAULT_FALLBACK_CRYPTO_PRICES,
+  formatCryptoAmount,
+  formatUsdMarketPrice,
+  getBalancePillMeta,
+  isCryptoPill,
+} from '@/lib/crypto-catalog';
 import {
   convertAccountsToUsdAtRate,
   convertAccountsToVes,
@@ -57,8 +66,8 @@ const SHORTCUT_META: Record<
 
 const INICIO_HELP_ITEMS = [
   {
-    heading: 'Mi balance y selector Bs / USD / EUR / USDT',
-    text: 'Elige Bs para ver tu balance total en bolívares, o USD, EUR o USDT para verlo en dólares según la tasa seleccionada, sin alterar los montos de tus tarjetas de abajo.',
+    heading: 'Mi balance y selector de monedas',
+    text: 'Elige Bs, USD, EUR, USDT o tus criptomonedas favoritas para ver tu balance y su variación en vivo (Subió/Bajó). Puedes agregar, quitar o reordenar las monedas desde Ajustes → Monedas.',
   },
   {
     heading: 'Ingresos, egresos y mes pasado',
@@ -84,6 +93,9 @@ export default function InicioPage() {
     creditCards,
     balances,
     rates,
+    ratesHistory,
+    ratesLoading,
+    refreshRates,
     settings,
     updateSettings,
     openQuickEntry,
@@ -97,7 +109,16 @@ export default function InicioPage() {
     setMonthKey(getCurrentMonthKey());
   }, []);
 
-  const ratePill: BalanceRatePill = settings.balanceRatePill || 'USD';
+  const activePills: BalanceRatePill[] = useMemo(() => {
+    const raw = settings.balancePills;
+    if (Array.isArray(raw) && raw.length > 0) return raw;
+    return DEFAULT_BALANCE_PILLS;
+  }, [settings.balancePills]);
+
+  const rawRatePill: BalanceRatePill = settings.balanceRatePill || 'USD';
+  const ratePill: BalanceRatePill = activePills.includes(rawRatePill)
+    ? rawRatePill
+    : activePills[0];
   const hide = settings.hideBalances;
 
   const currencyTotals = useMemo(() => {
@@ -165,15 +186,58 @@ export default function InicioPage() {
     return { income, expense, net, diffVsLastMonth, topCats };
   }, [transactions, monthKey, prevMonthKey, rates, categories]);
 
-  const activeRateText = useMemo(() => {
+  const activeCryptoInfo = useMemo(() => {
+    if (!isCryptoPill(ratePill)) return null;
+    const entry = rates.cryptoPrices?.[ratePill] ?? DEFAULT_FALLBACK_CRYPTO_PRICES[ratePill];
+    const meta = getBalancePillMeta(ratePill);
+    const amountInCoin = entry.priceUsd > 0 ? heroTotalUsd / entry.priceUsd : 0;
+    return {
+      coin: ratePill,
+      name: meta.name,
+      priceUsd: entry.priceUsd,
+      changePct: Number.isFinite(entry.change24hPct) ? entry.change24hPct : 0,
+      amountInCoin,
+    };
+  }, [ratePill, rates.cryptoPrices, heroTotalUsd]);
+
+  const activeRateMeta = useMemo(() => {
+    if (activeCryptoInfo) {
+      return {
+        text: `${activeCryptoInfo.name} · ${formatUsdMarketPrice(activeCryptoInfo.priceUsd)}`,
+        changePct: activeCryptoInfo.changePct,
+      };
+    }
+
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+    const prevRow = ratesHistory.find((r) => r.date < today);
+
     if (ratePill === 'EUR') {
-      return `Bs ${formatRate(rates.bcvEur)} / €`;
+      const prev =
+        prevRow && prevRow.bcvEur > 0 ? prevRow.bcvEur : rates.prevBcvEur ?? 0;
+      const pct =
+        prev > 0 && rates.bcvEur > 0 ? ((rates.bcvEur - prev) / prev) * 100 : null;
+      return { text: `Bs ${formatRate(rates.bcvEur)} / €`, changePct: pct };
     }
     if (ratePill === 'USDT') {
-      return `Bs ${formatRate(rates.usdtBinance)} / USDT`;
+      const prev =
+        prevRow && prevRow.usdtBinance > 0
+          ? prevRow.usdtBinance
+          : rates.prevUsdtBinance ?? 0;
+      const pct =
+        prev > 0 && rates.usdtBinance > 0
+          ? ((rates.usdtBinance - prev) / prev) * 100
+          : null;
+      return { text: `Bs ${formatRate(rates.usdtBinance)} / USDT`, changePct: pct };
     }
-    return `Bs ${formatRate(rates.bcvUsd)} / $`;
-  }, [rates, ratePill]);
+    const prev =
+      prevRow && prevRow.bcvUsd > 0 ? prevRow.bcvUsd : rates.prevBcvUsd ?? 0;
+    const pct =
+      prev > 0 && rates.bcvUsd > 0 ? ((rates.bcvUsd - prev) / prev) * 100 : null;
+    return { text: `Bs ${formatRate(rates.bcvUsd)} / $`, changePct: pct };
+  }, [activeCryptoInfo, rates, ratesHistory, ratePill]);
 
   const shortcuts = (settings.homeShortcuts || ['tasas', 'movimientos', 'cuentas']).slice(
     0,
@@ -322,10 +386,12 @@ export default function InicioPage() {
 
           <div
             className={`${
-              ratePill === 'VES' ? 'text-[38px]' : 'text-[52px]'
+              ratePill === 'VES' || activeCryptoInfo ? 'text-[34px] sm:text-[38px]' : 'text-[52px]'
             } leading-[1.08] font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums`}
           >
-            {ratePill === 'VES'
+            {activeCryptoInfo
+              ? formatCryptoAmount(activeCryptoInfo.amountInCoin, activeCryptoInfo.coin, hide)
+              : ratePill === 'VES'
               ? formatCurrency(heroTotalVes, 'VES', { hide })
               : formatCurrency(heroTotalUsd, 'USD', {
                   hide,
@@ -351,15 +417,44 @@ export default function InicioPage() {
             </span>
           </div>
 
-          <div className="text-xs text-slate-600 dark:text-zinc-400 tabular-nums">
-            {activeRateText}
+          <div className="flex items-center justify-center gap-1.5 flex-wrap text-xs text-slate-600 dark:text-zinc-400 tabular-nums">
+            <span>{activeRateMeta.text}</span>
+            {activeRateMeta.changePct !== null &&
+            Number.isFinite(activeRateMeta.changePct) &&
+            Math.abs(activeRateMeta.changePct) >= 0.005 ? (
+              <span
+                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeRateMeta.changePct > 0
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-rose-50 text-rose-700'
+                }`}
+              >
+                {activeRateMeta.changePct > 0 ? '▲ Subió' : '▼ Bajó'}{' '}
+                {activeRateMeta.changePct > 0 ? '+' : ''}
+                {activeRateMeta.changePct.toFixed(2)}%
+              </span>
+            ) : (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-black/5 text-slate-500">
+                0.00%
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => refreshRates()}
+              disabled={ratesLoading}
+              className="p-0.5 rounded-full text-slate-400 hover:text-slate-700 transition disabled:opacity-50"
+              aria-label="Actualizar cotización"
+              title="Actualizar cotización"
+            >
+              <RefreshCw className={`w-3 h-3 ${ratesLoading ? 'animate-spin' : ''}`} />
+            </button>
           </div>
 
-          {/* Rate Reference Pills: Bs (before USD), USD, EUR, USDT */}
+          {/* Customizable Rate & Crypto Pills */}
           <div className="pt-2 flex items-center justify-center gap-1.5 flex-wrap">
-            {(['VES', 'USD', 'EUR', 'USDT'] as BalanceRatePill[]).map((pill) => {
+            {activePills.map((pill) => {
               const active = ratePill === pill;
-              const label = pill === 'VES' ? 'Bs' : pill;
+              const label = getBalancePillMeta(pill).label;
               return (
                 <button
                   key={pill}

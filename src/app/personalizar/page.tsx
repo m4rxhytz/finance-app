@@ -22,6 +22,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
+import { BalancePillsEditor } from '@/components/BalancePillsEditor';
 import type { HomeWidgetId, ShortcutId } from '@/types/finance';
 
 const ALL_SHORTCUTS: Array<{ id: ShortcutId; label: string; icon: typeof Calculator }> = [
@@ -49,11 +50,12 @@ function PersonalizarContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { settings, updateSettings } = useApp();
-  const [tab, setTab] = useState<'accesos' | 'widgets'>('accesos');
+  const [tab, setTab] = useState<'accesos' | 'widgets' | 'monedas'>('accesos');
 
   useEffect(() => {
-    if (searchParams.get('tab') === 'widgets') {
-      setTab('widgets');
+    const t = searchParams.get('tab');
+    if (t === 'widgets' || t === 'monedas' || t === 'accesos') {
+      setTab(t);
     }
   }, [searchParams]);
 
@@ -104,8 +106,8 @@ function PersonalizarContent() {
         <div className="w-8" />
       </header>
 
-      {/* Segmented Control (Accesos | Widgets) */}
-      <div className="rounded-full bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-1 grid grid-cols-2">
+      {/* Segmented Control (Accesos | Widgets | Monedas) */}
+      <div className="rounded-full bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-1 grid grid-cols-3">
         <button
           type="button"
           onClick={() => setTab('accesos')}
@@ -128,9 +130,24 @@ function PersonalizarContent() {
         >
           Widgets
         </button>
+        <button
+          type="button"
+          onClick={() => setTab('monedas')}
+          className={`py-2.5 rounded-full text-xs font-bold transition ${
+            tab === 'monedas'
+              ? 'bg-slate-200 dark:bg-[#27272A] text-slate-900 dark:text-white'
+              : 'text-slate-500 dark:text-zinc-400'
+          }`}
+        >
+          Monedas
+        </button>
       </div>
 
-      {tab === 'accesos' ? (
+      {tab === 'monedas' ? (
+        <div className="pb-16">
+          <BalancePillsEditor />
+        </div>
+      ) : tab === 'accesos' ? (
         <div className="space-y-6">
           {/* Mostrados */}
           <section className="space-y-2">

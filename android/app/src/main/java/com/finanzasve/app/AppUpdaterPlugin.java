@@ -132,7 +132,7 @@ public class AppUpdaterPlugin extends Plugin {
                     conn.setInstanceFollowRedirects(false);
                     conn.setConnectTimeout(15000);
                     conn.setReadTimeout(30000);
-                    conn.setRequestProperty("User-Agent", "FinanceApp-Updater/4.1");
+                    conn.setRequestProperty("User-Agent", "FinanceApp-Updater/4.5");
                     conn.setRequestProperty("Accept", "application/octet-stream, */*");
                     conn.connect();
 

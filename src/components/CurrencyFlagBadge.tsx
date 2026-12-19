@@ -1,13 +1,13 @@
 'use client';
 
 import { useId } from 'react';
-import type { Currency } from '@/types/finance';
+import type { BalanceRatePill } from '@/types/finance';
 
 export function CurrencyFlagBadge({
   currency,
   size = 'sm',
 }: {
-  currency: Currency;
+  currency: BalanceRatePill;
   size?: 'xs' | 'sm' | 'md';
 }) {
   const uid = useId().replace(/:/g, '');
@@ -103,11 +103,12 @@ export function CurrencyFlagBadge({
   }
 
   return (
-    <span
-      className={`${dims} rounded-full inline-flex items-center justify-center bg-[#26A17B] text-white text-xs font-extrabold shrink-0 select-none`}
-      aria-hidden="true"
-    >
-      ₮
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/crypto/${currency.toLowerCase()}.png`}
+      alt={currency}
+      className={`${dims} rounded-full object-cover shrink-0 select-none bg-slate-100`}
+      draggable={false}
+    />
   );
 }

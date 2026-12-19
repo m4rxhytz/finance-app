@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cloud,
+  Coins,
   Database,
   Download,
   ExternalLink,
@@ -29,6 +30,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
+import { BalancePillsEditor } from '@/components/BalancePillsEditor';
 import { confirmDialog, showToast } from '@/components/DialogHost';
 import { testGeminiApiKey } from '@/lib/ai-client';
 import {
@@ -84,6 +86,7 @@ type ActiveSection =
   | 'perfil'
   | 'seguridad'
   | 'apariencia'
+  | 'monedas'
   | 'notificaciones'
   | 'uso'
   | 'gemini'
@@ -133,7 +136,13 @@ function AjustesContent() {
 
   useEffect(() => {
     const sec = searchParams.get('section');
-    if (sec === 'perfil' || sec === 'respaldos' || sec === 'seguridad' || sec === 'apariencia') {
+    if (
+      sec === 'perfil' ||
+      sec === 'respaldos' ||
+      sec === 'seguridad' ||
+      sec === 'apariencia' ||
+      sec === 'monedas'
+    ) {
       setActiveSection(sec);
     }
   }, [searchParams]);
@@ -340,9 +349,10 @@ function AjustesContent() {
         </div>
       )}
 
-      {/* Group 2: Apariencia, Personalizar inicio, Notificaciones, Uso */}
+      {/* Group 2: Apariencia, Personalizar inicio, Monedas del balance, Notificaciones, Uso */}
       {(matches('apariencia tema claro oscuro moneda tasa') ||
         matches('personalizar inicio accesos widgets') ||
+        matches('monedas balance cripto bitcoin ethereum usdt euro bolivares editar') ||
         matches('notificaciones recordatorios') ||
         matches('uso limites cuentas movimientos')) && (
         <div className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
@@ -381,6 +391,25 @@ function AjustesContent() {
               </div>
               <ChevronRight className="w-4 h-4 text-slate-400" />
             </Link>
+          )}
+
+          {matches('monedas balance cripto bitcoin ethereum usdt euro bolivares editar') && (
+            <button
+              type="button"
+              onClick={() => setActiveSection('monedas')}
+              className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-white/5 transition"
+            >
+              <div className="flex items-center gap-3.5">
+                <Coins className="w-5 h-5 text-slate-700 dark:text-zinc-200" />
+                <div>
+                  <div className="text-sm font-bold">Monedas del balance</div>
+                  <div className="text-xs text-slate-500 dark:text-zinc-400">
+                    Editar Bs, USD, EUR, USDT y criptomonedas
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </button>
           )}
 
           {matches('notificaciones recordatorios') && (
@@ -522,7 +551,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finance v4.1 · Modo Local
+        Finance v4.5 · Modo Local
       </div>
 
       {/* Focused Sub-Panel Modal */}
@@ -545,6 +574,8 @@ function AjustesContent() {
                   ? 'Seguridad'
                   : activeSection === 'apariencia'
                   ? 'Apariencia y Moneda'
+                  : activeSection === 'monedas'
+                  ? 'Monedas del balance'
                   : activeSection === 'notificaciones'
                   ? 'Notificaciones'
                   : activeSection === 'uso'
@@ -561,6 +592,8 @@ function AjustesContent() {
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {activeSection === 'monedas' && <BalancePillsEditor />}
 
             {activeSection === 'perfil' && (
               <form onSubmit={handleSaveProfile} className="space-y-3">
