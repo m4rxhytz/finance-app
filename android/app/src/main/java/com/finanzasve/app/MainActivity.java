@@ -22,6 +22,8 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
@@ -81,6 +83,23 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(RatesNotifyPlugin.class);
         super.onCreate(savedInstanceState);
+
+        // Defensively hide any native ActionBar & enforce crisp dark system bar icons on #F5F5F7
+        try {
+            if (getSupportActionBar() != null) getSupportActionBar().hide();
+            if (getActionBar() != null) getActionBar().hide();
+            if (getWindow() != null) {
+                getWindow().setStatusBarColor(Color.parseColor("#F5F5F7"));
+                getWindow().setNavigationBarColor(Color.parseColor("#F5F5F7"));
+                View decor = getWindow().getDecorView();
+                WindowInsetsControllerCompat controller =
+                    WindowCompat.getInsetsController(getWindow(), decor);
+                if (controller != null) {
+                    controller.setAppearanceLightStatusBars(true);
+                    controller.setAppearanceLightNavigationBars(true);
+                }
+            }
+        } catch (Exception ignored) {}
 
         try {
             ViewGroup content = findViewById(android.R.id.content);

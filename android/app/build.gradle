@@ -29,8 +29,8 @@ android {
         applicationId "com.financeve.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 21
-        versionName "7.5"
+        versionCode 22
+        versionName "7.5.1"
         buildConfigField "String", "SUPABASE_URL", "\"${sbUrl}\""
         buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", "\"${sbPubKey}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
