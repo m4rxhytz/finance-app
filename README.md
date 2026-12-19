@@ -49,6 +49,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finance v7.5.2** | `v7.5.2` | Se arreglaron bugs. |
 | **Finance v7.5.1** | `v7.5.1` | Corrección en Android 10+: se eliminó la barra superior nativa clara con el nombre de la app que aparecía al abrir en algunos teléfonos y se aseguró el contraste correcto de la barra de estado. |
 | **Finance v7.5** | `v7.5.0` | Nueva opción *Reportar un error o sugerencia* en *Configuración* (sin compartir datos financieros), sección *Sobre mí* con acceso directo al repositorio en GitHub y actualización en tiempo real de *Apoya al creador*. |
 | **Finance v7.3** | `v7.3.0` | Validación estricta en *Presupuestos*: exige un monto real mayor a 0 en fuentes de ingreso antes de avanzar y bloquea asignar más egresos del saldo disponible tras apartar el ahorro (con contador disponible en vivo). |

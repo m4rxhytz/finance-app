@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '7.5.1';
+const FALLBACK_VERSION = '7.5.2';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -139,6 +139,13 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '7.5.2',
+    title: 'Finance v7.5.2',
+    publishedAt: '',
+    summary: 'Se arreglaron bugs.',
+    items: [{ text: 'Se arreglaron bugs.' }],
+  },
   {
     version: '7.5.1',
     title: 'Finance v7.5.1',

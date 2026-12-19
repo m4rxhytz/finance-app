@@ -664,7 +664,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finance v7.5.1 · Nube Cifrada
+        Finance v7.5.2 · Nube Cifrada
       </div>
 
       {/* Focused Sub-Panel Modal */}

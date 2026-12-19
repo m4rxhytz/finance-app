@@ -556,38 +556,6 @@ export default function PerfilFinancieroPage() {
           </h2>
           <Pencil className="w-3.5 h-3.5 text-slate-400 shrink-0" />
         </button>
-
-        <span className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--acc-soft-bg)] text-[var(--acc-soft-text)] text-xs font-bold border border-[var(--acc-border)]">
-          Nivel {stats.level} · {stats.currentLevelMeta.title}
-        </span>
-
-        {settings.userPhotoDataUrl ? (
-          <div className="mt-2 flex items-center gap-3 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={triggerPhotoPicker}
-              className="text-[var(--acc-text)] underline underline-offset-2"
-            >
-              Cambiar foto
-            </button>
-            <span className="text-slate-300">·</span>
-            <button
-              type="button"
-              onClick={handleRemovePhoto}
-              className="text-rose-600"
-            >
-              Quitar
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={triggerPhotoPicker}
-            className="mt-2 text-xs text-slate-500 font-medium"
-          >
-            {savingPhoto ? 'Guardando foto...' : 'Toca para agregar tu foto'}
-          </button>
-        )}
       </section>
 
       {/* Dedicated Levels Section (separate from Photo) */}
