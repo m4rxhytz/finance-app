@@ -11,6 +11,7 @@ import { useApp } from '@/components/AppProvider';
 import { BankAvatar } from '@/components/BankLogo';
 import { CurrencyFlagBadge } from '@/components/CurrencyFlagBadge';
 import { confirmDialog, showToast } from '@/components/DialogHost';
+import { StyledSelect, type StyledSelectOption } from '@/components/StyledSelect';
 import {
   BALANCE_PILL_CATALOG,
   CRYPTO_PILL_IDS,
@@ -477,29 +478,55 @@ export function ExtraBalanceDetailSheet({
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                 ¿De qué cuenta o billetera es?
               </label>
-              <select
+              <StyledSelect
+                title="¿De qué cuenta o billetera es?"
                 value={selectedAccountKey}
-                onChange={(e) => setSelectedAccountKey(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none"
-              >
-                <optgroup label="Billeteras y exchanges populares">
-                  {QUICK_WALLET_PRESETS.map((p) => (
-                    <option key={p} value={`preset:${p}`}>
-                      {p}
-                    </option>
-                  ))}
-                </optgroup>
-                {accounts.length > 0 && (
-                  <optgroup label="Tus cuentas registradas">
-                    {accounts.map((acc) => (
-                      <option key={acc.id} value={`acc:${acc.id}`}>
-                        {acc.name} ({acc.currency})
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                <option value="custom">Otra cuenta...</option>
-              </select>
+                onChange={setSelectedAccountKey}
+                options={([
+                  ...QUICK_WALLET_PRESETS.map((p): StyledSelectOption => ({
+                    value: `preset:${p}`,
+                    label: p,
+                    group: 'Billeteras y exchanges populares',
+                    icon: (
+                      <BankAvatar
+                        name={p}
+                        institution={p}
+                        group={p === 'Efectivo' ? 'cash' : 'crypto'}
+                        currency={coin === 'EUR' ? 'EUR' : 'USDT'}
+                        size="xs"
+                      />
+                    ),
+                  })),
+                  ...accounts.map((acc): StyledSelectOption => ({
+                    value: `acc:${acc.id}`,
+                    label: acc.name.includes(`(${acc.currency})`)
+                      ? acc.name
+                      : `${acc.name} (${acc.currency})`,
+                    group: 'Tus cuentas registradas',
+                    icon: (
+                      <BankAvatar
+                        name={acc.name}
+                        institution={acc.institution}
+                        group={acc.group}
+                        currency={acc.currency}
+                        color={acc.color}
+                        size="xs"
+                      />
+                    ),
+                  })),
+                  {
+                    value: 'custom',
+                    label: 'Otra cuenta...',
+                    subtitle: 'Escribe el nombre manualmente',
+                    group: 'Personalizada',
+                    icon: (
+                      <span className="w-6 h-6 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center">
+                        <Plus className="w-3.5 h-3.5" />
+                      </span>
+                    ),
+                  },
+                ]) as StyledSelectOption[]}
+              />
             </div>
 
             {selectedAccountKey === 'custom' && (

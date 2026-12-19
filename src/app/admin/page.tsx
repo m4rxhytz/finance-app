@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { confirmDialog, showToast } from '@/components/DialogHost';
+import { StyledSelect } from '@/components/StyledSelect';
 import {
   createAnnouncementAdmin,
   deleteAdminNotificationAdmin,
@@ -480,17 +481,17 @@ export default function AdminPage() {
               placeholder="Mensaje corto (aparece en Inicio y en notificación de fondo)"
               className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
             />
-            <select
+            <StyledSelect
+              title="Tipo de aviso"
               value={annKind}
-              onChange={(e) =>
-                setAnnKind(e.target.value as 'info' | 'update' | 'warning')
-              }
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
-            >
-              <option value="info">Información</option>
-              <option value="update">Actualización</option>
-              <option value="warning">Aviso importante</option>
-            </select>
+              onChange={(val) => setAnnKind(val as 'info' | 'update' | 'warning')}
+              triggerClassName="bg-slate-50"
+              options={[
+                { value: 'info', label: 'Información' },
+                { value: 'update', label: 'Actualización' },
+                { value: 'warning', label: 'Aviso importante' },
+              ]}
+            />
             <button
               type="submit"
               className="w-full py-2.5 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold"
@@ -586,17 +587,17 @@ export default function AdminPage() {
               placeholder="Mensaje que verán los usuarios en su teléfono"
               className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
             />
-            <select
+            <StyledSelect
+              title="Tipo de notificación"
               value={notifKind}
-              onChange={(e) =>
-                setNotifKind(e.target.value as 'general' | 'update' | 'alert')
-              }
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
-            >
-              <option value="general">General</option>
-              <option value="update">Actualización</option>
-              <option value="alert">Alerta importante</option>
-            </select>
+              onChange={(val) => setNotifKind(val as 'general' | 'update' | 'alert')}
+              triggerClassName="bg-slate-50"
+              options={[
+                { value: 'general', label: 'General' },
+                { value: 'update', label: 'Actualización' },
+                { value: 'alert', label: 'Alerta importante' },
+              ]}
+            />
             <div className="space-y-2 pt-1">
               <button
                 type="submit"

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { BankAvatar } from '@/components/BankLogo';
+import { StyledSelect } from '@/components/StyledSelect';
 import { db, generateId } from '@/lib/db';
 import {
   ACCOUNT_COLORS,
@@ -357,15 +358,18 @@ export function AccountModal({
                   <CircleDollarSign className="w-4 h-4 text-slate-400" />
                   <span>Moneda</span>
                 </div>
-                <select
+                <StyledSelect
+                  compact
+                  title="Moneda de la cuenta"
                   value={currency}
-                  onChange={(e) => setCurrency(e.target.value as Currency)}
-                  className="bg-transparent text-sm font-bold text-[var(--acc-text)] focus:outline-none"
-                >
-                  <option value="USD" className="dark:bg-[#141416]">USD (Dólares)</option>
-                  <option value="USDT" className="dark:bg-[#141416]">USDT (Cripto)</option>
-                  <option value="EUR" className="dark:bg-[#141416]">EUR (Euros)</option>
-                </select>
+                  onChange={(val) => setCurrency(val as Currency)}
+                  triggerClassName="bg-transparent border-0 px-0 py-0 text-sm font-bold text-[var(--acc-text)]"
+                  options={[
+                    { value: 'USD', label: 'USD (Dólares)' },
+                    { value: 'USDT', label: 'USDT (Cripto)' },
+                    { value: 'EUR', label: 'EUR (Euros)' },
+                  ]}
+                />
               </div>
             ) : null}
           </div>

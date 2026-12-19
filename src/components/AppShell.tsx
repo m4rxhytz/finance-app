@@ -51,43 +51,41 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const [fabMenuOpen, setFabMenuOpen] = useState(false);
   const [debtSubOpen, setDebtSubOpen] = useState(false);
+  const [splashPhase, setSplashPhase] = useState<'visible' | 'fading' | 'gone'>('visible');
 
   useEffect(() => {
     if (!ready || typeof window === 'undefined') return;
     let raf1 = 0;
     let raf2 = 0;
+    let fadeTimer = 0;
     raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
-        try {
-          (
-            window as unknown as { FinanceSplash?: { hide?: () => void } }
-          ).FinanceSplash?.hide?.();
-        } catch {
-          // Ignore on non-native environments
+        const nativeBridge = (
+          window as unknown as { FinanceSplash?: { hide?: () => void } }
+        ).FinanceSplash;
+        if (nativeBridge && typeof nativeBridge.hide === 'function') {
+          try {
+            nativeBridge.hide();
+          } catch {
+            // Ignore on non-native environments
+          }
+          // Let the native overlay perform the single smooth 520ms dissolve
+          setSplashPhase('gone');
+        } else {
+          setSplashPhase('fading');
+          fadeTimer = window.setTimeout(() => setSplashPhase('gone'), 540);
         }
       });
     });
     return () => {
       window.cancelAnimationFrame(raf1);
       window.cancelAnimationFrame(raf2);
+      if (fadeTimer) window.clearTimeout(fadeTimer);
     };
   }, [ready]);
 
   const showBottomTabs = PRIMARY_TABS.includes(pathname);
   const showFab = showBottomTabs || pathname === '/cuentas';
-
-  if (!ready) {
-    return (
-      <div className="fixed inset-0 z-50 bg-[#F5F5F7] flex items-center justify-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/icon-192.png"
-          alt="Finance"
-          className="w-24 h-24 rounded-[22px] shadow-sm"
-        />
-      </div>
-    );
-  }
 
   const closeFab = () => {
     setFabMenuOpen(false);
@@ -172,9 +170,28 @@ export function AppShell({ children }: { children: ReactNode }) {
             showBottomTabs ? 'pb-28' : 'pb-12'
           }`}
         >
-          {children}
+          {ready ? children : null}
         </main>
       </div>
+
+      {/* Web smooth splash fade-out overlay (native Android uses MainActivity overlay) */}
+      {splashPhase !== 'gone' && (
+        <div
+          aria-hidden="true"
+          className={`fixed inset-0 z-[90] bg-[#F5F5F7] flex items-center justify-center transition-opacity duration-500 ease-out ${
+            splashPhase === 'fading' ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icon-192.png"
+            alt="Finance"
+            className={`w-24 h-24 rounded-[22px] shadow-sm transition-all duration-500 ease-out ${
+              splashPhase === 'fading' ? 'scale-90 opacity-0' : 'scale-100 opacity-100'
+            }`}
+          />
+        </div>
+      )}
 
       {/* FAB Floating Popover Menu (matches 02_fab_menu.png & 07_nuevo_cobrar_pagar.png) */}
       {fabMenuOpen && (
@@ -344,6 +361,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {showFab && (
         <button
           type="button"
+          data-tour="fab"
           onClick={handleFabTap}
           aria-label={pathname === '/cuentas' ? 'Nueva cuenta' : 'Acciones rápidas'}
           className={`fixed right-5 z-40 w-14 h-14 rounded-full shadow-xl flex items-center justify-center transition active:scale-95 lg:right-8 lg:bottom-8 ${
@@ -366,7 +384,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* 3-Tab Opaque Bottom Navigation Bar */}
       {showBottomTabs && (
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white dark:bg-[#0E0E10] border-t border-slate-200/80 dark:border-white/5 pb-[env(safe-area-inset-bottom)]">
+        <nav data-tour="nav-tabs" className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white dark:bg-[#0E0E10] border-t border-slate-200/80 dark:border-white/5 pb-[env(safe-area-inset-bottom)]">
           <div className="grid grid-cols-3 h-[70px] max-w-md mx-auto px-2">
             {[
               { href: '/', label: 'Inicio', icon: Home },

@@ -15,6 +15,7 @@ import {
   Database,
   Download,
   ExternalLink,
+  Heart,
   KeyRound,
   LayoutGrid,
   Loader2,
@@ -32,6 +33,7 @@ import {
 import { useApp } from '@/components/AppProvider';
 import { BalancePillsEditor } from '@/components/BalancePillsEditor';
 import { confirmDialog, showToast } from '@/components/DialogHost';
+import { StyledSelect } from '@/components/StyledSelect';
 import { testGeminiApiKey } from '@/lib/ai-client';
 import {
   exportBackupJson,
@@ -506,7 +508,7 @@ function AjustesContent() {
                 <div>
                   <div className="text-sm font-bold">Cuenta y Nube (Cifrado)</div>
                   <div className="text-xs text-slate-500 dark:text-zinc-400">
-                    Respaldo AES-256 opcional y acceso admin
+                    Respaldo AES-256 opcional en la nube
                   </div>
                 </div>
               </div>
@@ -549,6 +551,27 @@ function AjustesContent() {
         </button>
       )}
 
+      {/* Apoya al creador */}
+      {matches('apoya apoyar creador donar meta google play') && (
+        <Link
+          href="/apoyar"
+          className="w-full rounded-[24px] bg-white border border-slate-200 p-4 flex items-center justify-between text-left hover:border-[var(--acc-border)] transition shadow-sm"
+        >
+          <div className="flex items-center gap-3.5">
+            <span className="w-9 h-9 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+              <Heart className="w-5 h-5" />
+            </span>
+            <div>
+              <div className="text-sm font-bold text-slate-900">Apoya al creador</div>
+              <div className="text-xs text-slate-500">
+                Finance es 100% gratis · Meta Google Play ($25)
+              </div>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+        </Link>
+      )}
+
       {/* Group 4: Comenzar de cero */}
       {matches('comenzar cero borrar reiniciar') && (
         <button
@@ -570,7 +593,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finance v6.1 · Nube Cifrada
+        Finance v6.6 · Nube Cifrada
       </div>
 
       {/* Focused Sub-Panel Modal */}
@@ -805,35 +828,33 @@ function AjustesContent() {
                   <label className="block text-[11px] font-semibold text-slate-400 mb-1">
                     Moneda de cálculo principal
                   </label>
-                  <select
+                  <StyledSelect
+                    title="Moneda de cálculo principal"
                     value={settings.displayCurrency}
-                    onChange={(e) =>
-                      updateSettings({ displayCurrency: e.target.value as Currency })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1D1D20] text-sm"
-                  >
-                    <option value="USD">Dólares (USD)</option>
-                    <option value="VES">Bolívares (VES)</option>
-                    <option value="USDT">USDT</option>
-                    <option value="EUR">Euros (EUR)</option>
-                  </select>
+                    onChange={(val) => updateSettings({ displayCurrency: val as Currency })}
+                    options={[
+                      { value: 'USD', label: 'Dólares (USD)', subtitle: 'Moneda base estable' },
+                      { value: 'VES', label: 'Bolívares (VES)', subtitle: 'Moneda local' },
+                      { value: 'USDT', label: 'USDT', subtitle: 'Referencia cripto' },
+                      { value: 'EUR', label: 'Euros (EUR)', subtitle: 'Tasa oficial BCV' },
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-400 mb-1">
                     Tasa de referencia por defecto
                   </label>
-                  <select
+                  <StyledSelect
+                    title="Tasa de referencia por defecto"
                     value={settings.ratePreference}
-                    onChange={(e) =>
-                      updateSettings({ ratePreference: e.target.value as RatePreference })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1D1D20] text-sm"
-                  >
-                    <option value="bcv">Dólar BCV</option>
-                    <option value="usdt">USDT / Paralelo</option>
-                    <option value="custom">Personalizada</option>
-                  </select>
+                    onChange={(val) => updateSettings({ ratePreference: val as RatePreference })}
+                    options={[
+                      { value: 'bcv', label: 'Dólar BCV', subtitle: 'Tasa oficial' },
+                      { value: 'usdt', label: 'USDT / Paralelo', subtitle: 'Mercado P2P' },
+                      { value: 'custom', label: 'Personalizada', subtitle: 'Valor definido por ti' },
+                    ]}
+                  />
                 </div>
               </div>
             )}

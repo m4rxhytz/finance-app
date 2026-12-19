@@ -12,6 +12,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
@@ -27,6 +28,7 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     private View splashOverlay;
+    private ImageView splashLogoView;
     private boolean splashHidden = false;
 
     private class SplashJsBridge {
@@ -40,11 +42,23 @@ public class MainActivity extends BridgeActivity {
         if (splashHidden) return;
         splashHidden = true;
         final View overlay = splashOverlay;
+        final ImageView logo = splashLogoView;
         splashOverlay = null;
+        splashLogoView = null;
         if (overlay == null) return;
+        if (logo != null) {
+            logo.animate()
+                .scaleX(0.92f)
+                .scaleY(0.92f)
+                .alpha(0f)
+                .setDuration(420L)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+        }
         overlay.animate()
             .alpha(0f)
-            .setDuration(220L)
+            .setDuration(520L)
+            .setInterpolator(new DecelerateInterpolator())
             .withEndAction(() -> {
                 ViewGroup parent = (ViewGroup) overlay.getParent();
                 if (parent != null) {
@@ -97,7 +111,8 @@ public class MainActivity extends BridgeActivity {
                     )
                 );
                 splashOverlay = overlay;
-                new Handler(Looper.getMainLooper()).postDelayed(this::hideSplashOverlay, 2600L);
+                splashLogoView = logo;
+                new Handler(Looper.getMainLooper()).postDelayed(this::hideSplashOverlay, 3500L);
             }
         } catch (Exception ignored) {}
 

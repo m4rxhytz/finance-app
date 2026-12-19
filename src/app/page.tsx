@@ -35,7 +35,7 @@ import {
   formatExtraCoinAmount,
   getExtraCoinUnitUsd,
 } from '@/components/ExtraBalancesSheets';
-import { HelpSheet } from '@/components/HelpSheet';
+import { SpotlightTour, type SpotlightStep } from '@/components/SpotlightTour';
 import {
   DEFAULT_BALANCE_PILLS,
   DEFAULT_FALLBACK_CRYPTO_PRICES,
@@ -63,37 +63,63 @@ import type {
 
 const SHORTCUT_META: Record<
   ShortcutId,
-  { label: string; href: string; icon: typeof Calculator }
+  { label: string; href: string; icon: typeof Calculator; help: string }
 > = {
-  tasas: { label: 'Calculadora', href: '/tasas', icon: Calculator },
-  movimientos: { label: 'Movimientos', href: '/movimientos', icon: ArrowLeftRight },
-  cuentas: { label: 'Cuentas', href: '/cuentas', icon: Wallet },
-  categorias: { label: 'Categorías', href: '/categorias', icon: Tag },
-  recurrentes: { label: 'Recurrentes', href: '/recurrentes', icon: Repeat },
-  listas: { label: 'Lista de com...', href: '/listas', icon: ShoppingCart },
-  metas: { label: 'Metas', href: '/metas', icon: Target },
-  deudas: { label: 'Pagar/Cobrar', href: '/deudas', icon: HandCoins },
-  tarjetas: { label: 'Tarjetas', href: '/tarjetas', icon: CreditCard },
+  tasas: {
+    label: 'Calculadora',
+    href: '/tasas',
+    icon: Calculator,
+    help: 'Convierte al instante entre bolívares, dólares BCV, euros, USDT o una tasa personalizada.',
+  },
+  movimientos: {
+    label: 'Movimientos',
+    href: '/movimientos',
+    icon: ArrowLeftRight,
+    help: 'Consulta tu historial completo de ingresos, egresos y transferencias con calendario y filtros.',
+  },
+  cuentas: {
+    label: 'Cuentas',
+    href: '/cuentas',
+    icon: Wallet,
+    help: 'Administra tus bancos, efectivo y billeteras con sus balances actualizados.',
+  },
+  categorias: {
+    label: 'Categorías',
+    href: '/categorias',
+    icon: Tag,
+    help: 'Organiza y personaliza tus categorías de ingresos y gastos.',
+  },
+  recurrentes: {
+    label: 'Recurrentes',
+    href: '/recurrentes',
+    icon: Repeat,
+    help: 'Guarda pagos o ingresos repetitivos para registrarlos en un toque.',
+  },
+  listas: {
+    label: 'Lista de com...',
+    href: '/listas',
+    icon: ShoppingCart,
+    help: 'Lleva el control de tus compras pendientes y sus montos estimados.',
+  },
+  metas: {
+    label: 'Metas',
+    href: '/metas',
+    icon: Target,
+    help: 'Crea objetivos de ahorro y visualiza cuánto te falta para lograrlos.',
+  },
+  deudas: {
+    label: 'Pagar/Cobrar',
+    href: '/deudas',
+    icon: HandCoins,
+    help: 'Lleva el registro del dinero que debes o te deben con fechas de vencimiento.',
+  },
+  tarjetas: {
+    label: 'Tarjetas',
+    href: '/tarjetas',
+    icon: CreditCard,
+    help: 'Controla tus tarjetas de crédito, límites disponibles y fechas de corte.',
+  },
 };
-
-const INICIO_HELP_ITEMS = [
-  {
-    heading: 'Mi balance y selector de monedas',
-    text: 'Elige Bs, USD, EUR, USDT o tus criptomonedas favoritas para ver tu balance y su variación en vivo (Subió/Bajó). Puedes agregar, quitar o reordenar las monedas desde Ajustes → Monedas.',
-  },
-  {
-    heading: 'Ingresos, egresos y mes pasado',
-    text: 'Muestran los movimientos del mes calculados en dólares a tasa BCV para mantener una referencia estable.',
-  },
-  {
-    heading: 'Mis balances (Bolívares, Dólares y USDT)',
-    text: 'Resume tus saldos disponibles en Bolívares, Dólares y USDT. Toca "Detalles" en cualquiera de las tarjetas para ver cada cuenta en esa moneda.',
-  },
-  {
-    heading: 'Accesos rápidos y widgets',
-    text: 'Toca "Ajustes" o "+ Agregar widgets" para personalizar los accesos circulares y bloques visibles en tu Inicio.',
-  },
-];
 
 export default function InicioPage() {
   const {
@@ -304,10 +330,126 @@ export default function InicioPage() {
     return { text: `Bs ${formatRate(rates.bcvUsd)} / $`, changePct: pct };
   }, [activeCryptoInfo, rates, ratesHistory, ratePill]);
 
-  const shortcuts = (settings.homeShortcuts || ['tasas', 'movimientos', 'cuentas']).slice(
-    0,
-    3
+  const shortcuts = useMemo(
+    () => (settings.homeShortcuts || ['tasas', 'movimientos', 'cuentas']).slice(0, 3),
+    [settings.homeShortcuts]
   );
+
+  const inicioTourSteps = useMemo<SpotlightStep[]>(() => {
+    const shortcutSteps: SpotlightStep[] = shortcuts
+      .map((id, idx) => {
+        const meta = SHORTCUT_META[id];
+        if (!meta) return null;
+        return {
+          target: `shortcut-${idx}`,
+          title: `Acceso rápido: ${meta.label}`,
+          description: meta.help,
+          padding: 8,
+          radius: 22,
+        };
+      })
+      .filter(Boolean) as SpotlightStep[];
+
+    return [
+      {
+        target: 'perfil',
+        title: 'Tu perfil',
+        description:
+          'Toca tu foto para cambiar tu nombre, imagen de perfil y ver tus niveles y hábitos financieros.',
+        padding: 6,
+        radius: 999,
+      },
+      {
+        target: 'asistente',
+        title: 'Asistente financiero',
+        description:
+          'Acceso directo al asistente inteligente de Finance (próximamente disponible).',
+        padding: 6,
+        radius: 999,
+      },
+      {
+        target: 'balance',
+        title: 'Mi balance total',
+        description:
+          'Muestra la suma de todas tus cuentas en tiempo real. Usa el ojito para ocultar los montos y abajo ves la diferencia vs el mes pasado en dólares.',
+        padding: 10,
+        radius: 20,
+      },
+      {
+        target: 'monedas',
+        title: 'Selector de monedas y criptos',
+        description:
+          'Cambia entre Bs, USD, EUR, USDT o tus criptomonedas favoritas para ver tu saldo convertido y su variación en vivo (Subió o Bajó).',
+        padding: 6,
+        radius: 22,
+      },
+      {
+        target: 'grafica',
+        title: 'Gráfica de evolución',
+        description:
+          'Refleja cómo sube o baja tu balance durante los últimos 30 días según tus movimientos.',
+        padding: 4,
+        radius: 16,
+      },
+      ...shortcutSteps,
+      {
+        target: 'shortcut-ajustes',
+        title: 'Ajustes de Inicio',
+        description:
+          'Personaliza qué accesos rápidos, monedas del balance y widgets aparecen en esta pantalla.',
+        padding: 8,
+        radius: 22,
+      },
+      {
+        target: 'ingresos',
+        title: 'Ingresos del mes',
+        description:
+          'Total de dinero que ha entrado este mes (en dólares a tasa BCV). Tócalo para ver el detalle o registrar un ingreso.',
+        padding: 6,
+        radius: 24,
+      },
+      {
+        target: 'egresos',
+        title: 'Egresos del mes',
+        description:
+          'Total de gastos registrados este mes (en dólares a tasa BCV). Tócalo para revisar tu calendario de gastos o añadir uno.',
+        padding: 6,
+        radius: 24,
+      },
+      {
+        target: 'mis-balances',
+        title: 'Mis balances',
+        description:
+          'Resume tu dinero separado en Bolívares, Dólares, USDT y cualquier cripto adicional. Toca "Detalles" en una tarjeta para ver cada cuenta.',
+        padding: 6,
+        radius: 24,
+      },
+      {
+        target: 'agregar-balance',
+        title: 'Agregar más balances',
+        description:
+          'Añade tarjetas extra de euros o criptomonedas populares para llevar su saldo y convertirlo entre USD y Bs.',
+        padding: 6,
+        radius: 999,
+      },
+      {
+        target: 'fab',
+        title: 'Botón de acción rápida (+)',
+        description:
+          'Úsalo desde cualquier lugar para registrar un nuevo movimiento, transferencia, deuda o usar una plantilla recurrente.',
+        padding: 8,
+        radius: 999,
+      },
+      {
+        target: 'nav-tabs',
+        title: 'Barra de navegación',
+        description:
+          'Muévete rápido entre Inicio, Presupuestos y el Menú completo con todas las herramientas de Finance.',
+        padding: 4,
+        radius: 18,
+      },
+    ];
+  }, [shortcuts]);
 
   const recentTxs = useMemo(
     () =>
@@ -396,6 +538,7 @@ export default function InicioPage() {
         <header className="relative flex items-center justify-between mb-6">
           <Link
             href="/perfil-financiero"
+            data-tour="perfil"
             className="w-10 h-10 rounded-full p-[1.5px] bg-gradient-to-br from-zinc-400 via-zinc-500 to-zinc-800 dark:from-zinc-600 dark:via-zinc-400 dark:to-white flex items-center justify-center shrink-0"
             title="Perfil"
           >
@@ -434,6 +577,7 @@ export default function InicioPage() {
             </button>
             <Link
               href="/asistente"
+              data-tour="asistente"
               className="w-9 h-9 rounded-full bg-white/90 dark:bg-[var(--acc-soft-bg)] border border-black/10 dark:border-[var(--acc-border)] flex items-center justify-center text-[var(--acc-text)] transition"
               title="Asistente financiero"
             >
@@ -444,6 +588,7 @@ export default function InicioPage() {
 
         {/* Centered Hero Balance (ALWAYS in USD) */}
         <div className="text-center space-y-1.5">
+          <div data-tour="balance" className="inline-block px-2 py-0.5 space-y-1.5">
           <div className="inline-flex items-center gap-2 text-sm text-slate-600 dark:text-zinc-300">
             <span>Mi balance</span>
             <button
@@ -523,7 +668,8 @@ export default function InicioPage() {
           </div>
 
           {/* Customizable Rate & Crypto Pills */}
-          <div className="pt-2 flex items-center justify-center gap-1.5 flex-wrap">
+          </div>
+          <div data-tour="monedas" className="pt-2 flex items-center justify-center gap-1.5 flex-wrap">
             {activePills.map((pill) => {
               const active = ratePill === pill;
               const label = getBalancePillMeta(pill).label;
@@ -547,7 +693,9 @@ export default function InicioPage() {
         </div>
 
         {/* Dynamic 30-day balance sparkline */}
-        <BalanceSparkline points={balanceSeries} hideBalances={hide} />
+        <div data-tour="grafica">
+          <BalanceSparkline points={balanceSeries} hideBalances={hide} />
+        </div>
       </div>
 
       {/* Main Content */}
@@ -590,7 +738,7 @@ export default function InicioPage() {
         )}
         {/* 4 Circular Quick Shortcuts */}
         <div className="grid grid-cols-4 gap-2">
-          {shortcuts.map((id) => {
+          {shortcuts.map((id, idx) => {
             const item = SHORTCUT_META[id];
             if (!item) return null;
             const Icon = item.icon;
@@ -598,6 +746,7 @@ export default function InicioPage() {
               <Link
                 key={id}
                 href={item.href}
+                data-tour={`shortcut-${idx}`}
                 className="flex flex-col items-center gap-2 group"
               >
                 <div className="w-15 h-15 rounded-full bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 shadow-sm flex items-center justify-center text-slate-800 dark:text-zinc-100 group-hover:border-[var(--acc-border)] transition">
@@ -610,7 +759,7 @@ export default function InicioPage() {
             );
           })}
 
-          <Link href="/personalizar" className="flex flex-col items-center gap-2 group">
+          <Link href="/personalizar" data-tour="shortcut-ajustes" className="flex flex-col items-center gap-2 group">
             <div className="w-15 h-15 rounded-full bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 shadow-sm flex items-center justify-center text-slate-800 dark:text-zinc-100 group-hover:border-[var(--acc-border)] transition">
               <LayoutGrid className="w-5 h-5 stroke-[1.8]" />
             </div>
@@ -624,6 +773,7 @@ export default function InicioPage() {
         <div className="grid grid-cols-2 gap-3">
           <Link
             href="/ingresos"
+            data-tour="ingresos"
             className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 shadow-sm p-4 hover:border-[var(--acc-border)] transition"
           >
             <div className="flex items-center justify-between mb-3">
@@ -647,6 +797,7 @@ export default function InicioPage() {
 
           <Link
             href="/egresos"
+            data-tour="egresos"
             className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/70 dark:border-white/5 shadow-sm p-4 hover:border-rose-500/40 transition"
           >
             <div className="flex items-center justify-between mb-3">
@@ -677,6 +828,7 @@ export default function InicioPage() {
             </h2>
             <button
               type="button"
+              data-tour="agregar-balance"
               onClick={() => setAddBalancePickerOpen(true)}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-slate-200/80 shadow-sm text-xs font-bold text-slate-700 hover:border-[var(--acc-border)] transition"
             >
@@ -685,7 +837,7 @@ export default function InicioPage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div data-tour="mis-balances" className="grid grid-cols-2 gap-3">
             {/* Bolívares */}
             <button
               type="button"
@@ -1199,11 +1351,10 @@ export default function InicioPage() {
         onClose={() => setActiveExtraCoin(null)}
       />
 
-      <HelpSheet
+      <SpotlightTour
         open={helpOpen}
         onClose={() => setHelpOpen(false)}
-        title="Ayuda de Inicio"
-        items={INICIO_HELP_ITEMS}
+        steps={inicioTourSteps}
       />
     </div>
   );

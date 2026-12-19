@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '6.5.1';
+const FALLBACK_VERSION = '6.6';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -140,6 +140,30 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '6.6.0',
+    title: 'Finance v6.6',
+    publishedAt: '',
+    summary: 'Listas desplegables estilizadas, guía interactiva en Inicio, Apoya al creador en Configuración y transición suave al abrir la app.',
+    items: [
+      {
+        title: 'Listas desplegables estilizadas',
+        text: 'Se reemplazaron los menús desplegables oscuros del sistema por ventanas claras y estilizadas (con logos de bancos y billeteras en Balances extra, sin duplicar la moneda).',
+      },
+      {
+        title: 'Guía interactiva en Inicio',
+        text: 'Al pulsar el botón de ayuda (?) en Inicio, la pantalla se oscurece y resalta cada opción paso a paso con una explicación junto al elemento seleccionado.',
+      },
+      {
+        title: 'Desvanecimiento suave al abrir',
+        text: 'El logo inicial de carga ahora se desvanece suavemente al mostrar la pantalla principal.',
+      },
+      {
+        title: 'Apoya al creador en Configuración',
+        text: 'Ahora también tienes el acceso a Apoya al creador al final de Configuración, justo arriba de Comenzar de cero.',
+      },
+    ],
+  },
   {
     version: '6.5.1',
     title: 'Finance v6.5.1',

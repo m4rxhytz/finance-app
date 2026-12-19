@@ -28,6 +28,7 @@ import { CategoryIcon } from '@/components/CategoryIcon';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { confirmDialog, showToast } from '@/components/DialogHost';
 import { HelpSheet } from '@/components/HelpSheet';
+import { StyledSelect } from '@/components/StyledSelect';
 import {
   db,
   executeScheduledTransactionNow,
@@ -581,42 +582,58 @@ function MovimientosContent() {
       </div>
 
       {showFilters && (
-        <div className="grid grid-cols-3 gap-2 p-3 rounded-2xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5">
-          <select
+        <div className="grid grid-cols-3 gap-2 p-3 rounded-2xl bg-white border border-slate-200">
+          <StyledSelect
+            compact
+            title="Filtrar por tipo"
             value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as 'all' | TransactionType)}
-            className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] text-xs text-slate-800 dark:text-white"
-          >
-            <option value="all">Todos</option>
-            <option value="expense">Egresos</option>
-            <option value="income">Ingresos</option>
-            <option value="transfer">Transfer.</option>
-          </select>
+            onChange={(val) => setTypeFilter(val as 'all' | TransactionType)}
+            options={[
+              { value: 'all', label: 'Todos' },
+              { value: 'expense', label: 'Egresos' },
+              { value: 'income', label: 'Ingresos' },
+              { value: 'transfer', label: 'Transfer.' },
+            ]}
+          />
 
-          <select
+          <StyledSelect
+            compact
+            title="Filtrar por cuenta"
             value={accountFilter}
-            onChange={(e) => setAccountFilter(e.target.value)}
-            className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] text-xs text-slate-800 dark:text-white"
-          >
-            <option value="all">Cuentas</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+            onChange={setAccountFilter}
+            options={[
+              { value: 'all', label: 'Cuentas' },
+              ...accounts.map((a) => ({
+                value: a.id,
+                label: a.name,
+                subtitle: a.currency,
+                icon: (
+                  <BankAvatar
+                    name={a.name}
+                    institution={a.institution}
+                    group={a.group}
+                    currency={a.currency}
+                    color={a.color}
+                    size="xs"
+                  />
+                ),
+              })),
+            ]}
+          />
 
-          <select
+          <StyledSelect
+            compact
+            title="Filtrar por moneda"
             value={currencyFilter}
-            onChange={(e) => setCurrencyFilter(e.target.value as 'all' | Currency)}
-            className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] text-xs text-slate-800 dark:text-white"
-          >
-            <option value="all">Moneda</option>
-            <option value="VES">VES</option>
-            <option value="USD">USD</option>
-            <option value="USDT">USDT</option>
-            <option value="EUR">EUR</option>
-          </select>
+            onChange={(val) => setCurrencyFilter(val as 'all' | Currency)}
+            options={[
+              { value: 'all', label: 'Moneda' },
+              { value: 'VES', label: 'VES' },
+              { value: 'USD', label: 'USD' },
+              { value: 'USDT', label: 'USDT' },
+              { value: 'EUR', label: 'EUR' },
+            ]}
+          />
         </div>
       )}
 
