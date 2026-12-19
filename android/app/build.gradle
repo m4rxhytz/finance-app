@@ -16,8 +16,8 @@ android {
         applicationId "com.financeve.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 3
-        versionName "3.0"
+        versionCode 4
+        versionName "4.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -47,6 +47,9 @@ android {
             excludes += [
                 'META-INF/*.version',
                 'META-INF/com/android/build/gradle/app-metadata.properties',
+                'META-INF/services/**',
+                'kotlin/**',
+                'DebugProbesKt.bin',
             ]
         }
     }
@@ -72,7 +75,6 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
-    implementation "androidx.work:work-runtime:2.9.0"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

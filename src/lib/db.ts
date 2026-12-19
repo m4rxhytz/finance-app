@@ -206,18 +206,6 @@ export async function ensureInitialized(): Promise<void> {
           favorite: false,
           createdAt: nowIso,
         },
-        {
-          id: 'acc-banesco-ves',
-          name: 'Banesco',
-          institution: 'Banesco',
-          group: 'national',
-          currency: 'VES',
-          initialBalance: 0,
-          color: '#007A33',
-          icon: 'Landmark',
-          favorite: false,
-          createdAt: nowIso,
-        },
       ]);
     }
 
@@ -240,11 +228,6 @@ export async function ensureInitialized(): Promise<void> {
         paralelo: seed.paralelo,
         updatedAt: seed.updatedAt || nowIso,
       });
-      // Reset legacy default favorite on untouched install
-      const txCount = await db.transactions.count();
-      if (txCount === 0 && accCount === 3) {
-        await db.accounts.update('acc-banesco-ves', { favorite: false }).catch(() => undefined);
-      }
     }
   })().catch((err) => {
     initPromise = null;

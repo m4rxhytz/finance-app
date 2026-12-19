@@ -4,22 +4,17 @@ import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
-import androidx.work.Constraints;
-import androidx.work.ExistingPeriodicWorkPolicy;
-import androidx.work.NetworkType;
-import androidx.work.PeriodicWorkRequest;
-import androidx.work.WorkManager;
-import androidx.work.Worker;
-import androidx.work.WorkerParameters;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -31,17 +26,17 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-public class RatesSyncWorker extends Worker {
+public final class RatesSyncHelper {
     public static final String PREFS_NAME = "finance_rates_prefs";
     public static final String KEY_NOTIF_ENABLED = "notificationsEnabled";
     public static final String KEY_NOTIF_ASKED = "notif_perm_asked";
     public static final String CHANNEL_ID = "finance_rates_channel";
     public static final int NOTIFICATION_ID = 3001;
-    private static final String UNIQUE_WORK_NAME = "finance_rates_6h";
+    public static final int JOB_ID = 3001;
+    private static final long INTERVAL_MS = 6L * 60L * 60L * 1000L;
 
     public static class RateSnapshot {
         public double bcvUsd;
@@ -54,28 +49,35 @@ public class RatesSyncWorker extends Worker {
         public boolean fetchedLive;
     }
 
-    public RatesSyncWorker(@NonNull Context context, @NonNull WorkerParameters params) {
-        super(context, params);
-    }
+    private RatesSyncHelper() {}
 
     public static void schedulePeriodic(Context ctx) {
-        Constraints constraints = new Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build();
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            JobScheduler scheduler = (JobScheduler) appCtx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if (scheduler == null) return;
 
-        PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(
-            RatesSyncWorker.class,
-            6,
-            TimeUnit.HOURS
-        )
-            .setConstraints(constraints)
-            .build();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                if (scheduler.getPendingJob(JOB_ID) != null) {
+                    return;
+                }
+            }
 
-        WorkManager.getInstance(ctx.getApplicationContext()).enqueueUniquePeriodicWork(
-            UNIQUE_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            req
-        );
+            ComponentName serviceComponent = new ComponentName(appCtx, RatesSyncJobService.class);
+            // Do NOT call setPersisted(true) (requires RECEIVE_BOOT_COMPLETED)
+            // or setRequiredNetworkType(...) (requires ACCESS_NETWORK_STATE on API 34+).
+            // fetchAndSaveRates() safely preserves last known rates when offline.
+            JobInfo jobInfo = new JobInfo.Builder(JOB_ID, serviceComponent)
+                .setPeriodic(INTERVAL_MS)
+                .build();
+
+            int result = scheduler.schedule(jobInfo);
+            if (result != JobScheduler.RESULT_SUCCESS) {
+                android.util.Log.w("RatesSyncHelper", "JobScheduler.schedule returned " + result);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("RatesSyncHelper", "Failed to schedule periodic sync", e);
+        }
     }
 
     public static void setNotificationsEnabled(Context ctx, boolean enabled) {
@@ -100,7 +102,7 @@ public class RatesSyncWorker extends Worker {
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "FinanceApp/3.0");
+            conn.setRequestProperty("User-Agent", "FinanceApp/4.0");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }
@@ -341,16 +343,5 @@ public class RatesSyncWorker extends Worker {
 
         NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, builder.build());
         return true;
-    }
-
-    @NonNull
-    @Override
-    public Result doWork() {
-        Context ctx = getApplicationContext();
-        RateSnapshot snap = fetchAndSaveRates(ctx);
-        if (snap.fetchedLive && areNotificationsEnabled(ctx)) {
-            postRateNotification(ctx, snap);
-        }
-        return Result.success();
     }
 }

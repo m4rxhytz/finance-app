@@ -48,6 +48,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finance v4.0** | `v4.0.0` | Instalación mucho más rápida en teléfonos (reemplaza `WorkManager` por `JobScheduler` nativo, elimina permisos/receivers innecesarios), detalle de novedades e historial en *Actualizaciones*, botón directo *Agregar ingreso / egreso* en cada pestaña y cuentas iniciales limpias (sin Banesco predeterminado). |
 | **Finance v3.0** | `v3.0.0` | Actualización automática de tasas cada **6 horas** con `WorkManager` en segundo plano (conservando siempre el último dato) y notificación nativa **Finance: tasa actualizada** mostrando Euro, Dólar y USDT. |
 | **Finance v2.0** | `v2.0.0` | Actualizador automático integrado en *Menú* (comprueba y descarga/instala nuevas versiones desde GitHub Releases sin salir de la app), *Asistente* en modo Próximamente, semicírculo de cuentas sin solapamiento, botón Atrás corregido, modo claro estricto, selector `Bs` antes de `USD` y tarjeta de **USDT** en *Mis balances*. |
 | **Finance v1.0** | `v1.0.0` | Versión 1.0 optimizada con R8 (`2.80 MB`), sin `QUERY_ALL_PACKAGES`, `applicationId` limpio (`com.financeve.app`), Perfil con foto/nombre editable, tasas automáticas y modales estilizados. |

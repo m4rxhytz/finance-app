@@ -25,16 +25,16 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
 
         try {
-            RatesSyncWorker.schedulePeriodic(getApplicationContext());
+            RatesSyncHelper.schedulePeriodic(getApplicationContext());
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                SharedPreferences prefs = getSharedPreferences(RatesSyncWorker.PREFS_NAME, MODE_PRIVATE);
-                boolean asked = prefs.getBoolean(RatesSyncWorker.KEY_NOTIF_ASKED, false);
+                SharedPreferences prefs = getSharedPreferences(RatesSyncHelper.PREFS_NAME, MODE_PRIVATE);
+                boolean asked = prefs.getBoolean(RatesSyncHelper.KEY_NOTIF_ASKED, false);
                 boolean granted = ContextCompat.checkSelfPermission(
                     this,
                     Manifest.permission.POST_NOTIFICATIONS
                 ) == PackageManager.PERMISSION_GRANTED;
                 if (!granted && !asked) {
-                    prefs.edit().putBoolean(RatesSyncWorker.KEY_NOTIF_ASKED, true).apply();
+                    prefs.edit().putBoolean(RatesSyncHelper.KEY_NOTIF_ASKED, true).apply();
                     ActivityCompat.requestPermissions(
                         this,
                         new String[]{Manifest.permission.POST_NOTIFICATIONS},

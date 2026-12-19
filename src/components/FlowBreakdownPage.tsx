@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LayoutList,
+  Plus,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -212,6 +213,16 @@ export function FlowBreakdownPage({ kind }: { kind: 'income' | 'expense' }) {
         </button>
       </div>
 
+      {/* Direct Add Button */}
+      <button
+        type="button"
+        onClick={() => openQuickEntry({ tab: 'manual', type: kind })}
+        className="w-full py-3 px-4 rounded-2xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition"
+      >
+        <Plus className="w-4 h-4" />
+        {kind === 'income' ? 'Agregar ingreso' : 'Agregar egreso'}
+      </button>
+
       {stats.total <= 0 ? (
         <div className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 px-6 py-10 text-center flex flex-col items-center space-y-3">
           <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-[#242428] flex items-center justify-center text-slate-500 dark:text-zinc-300">
@@ -223,13 +234,6 @@ export function FlowBreakdownPage({ kind }: { kind: 'income' | 'expense' }) {
           <p className="text-xs text-slate-500 dark:text-zinc-400">
             No hay {title.toLowerCase()} en {monthKey ? formatMonthLabel(monthKey).toLowerCase() : 'este mes'}.
           </p>
-          <button
-            type="button"
-            onClick={() => openQuickEntry({ tab: 'manual', type: kind })}
-            className="mt-2 px-5 py-2.5 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-semibold"
-          >
-            Registrar {kind === 'income' ? 'ingreso' : 'egreso'}
-          </button>
         </div>
       ) : (
         <div className="space-y-5">

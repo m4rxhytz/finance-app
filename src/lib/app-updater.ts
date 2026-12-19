@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '3.0';
+const FALLBACK_VERSION = '4.0';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -30,6 +30,19 @@ interface AppUpdaterNative {
 
 const AppUpdater = registerPlugin<AppUpdaterNative>('AppUpdater');
 
+export interface ReleaseBullet {
+  title?: string;
+  text: string;
+}
+
+export interface ReleaseChangelogEntry {
+  version: string;
+  title: string;
+  publishedAt: string;
+  summary: string;
+  items: ReleaseBullet[];
+}
+
 export interface UpdateCheckResult {
   currentVersion: string;
   latestVersion: string;
@@ -42,6 +55,7 @@ export interface UpdateCheckResult {
   apkSizeBytes: number;
   releaseUrl: string;
   checkedAt: string;
+  changelog: ReleaseChangelogEntry[];
 }
 
 interface GithubReleaseAsset {
@@ -56,8 +70,155 @@ interface GithubReleaseResponse {
   body?: string;
   published_at?: string;
   html_url?: string;
+  draft?: boolean;
+  prerelease?: boolean;
   assets?: GithubReleaseAsset[];
 }
+
+function stripInlineMarkdown(s: string): string {
+  return s
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .trim();
+}
+
+export function parseReleaseNotes(raw: string): { summary: string; items: ReleaseBullet[] } {
+  const lines = (raw || '').replace(/\r\n/g, '\n').split('\n');
+  const summaryLines: string[] = [];
+  const items: ReleaseBullet[] = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/^#{1,6}\s+/.test(line)) {
+      if (items.length === 0) {
+        summaryLines.push(stripInlineMarkdown(line.replace(/^#{1,6}\s+/, '')));
+      }
+      continue;
+    }
+    const bulletMatch = line.match(/^[-*•]\s+(.*)$/);
+    if (bulletMatch) {
+      const cleaned = stripInlineMarkdown(bulletMatch[1]);
+      const colonIdx = cleaned.indexOf(':');
+      if (colonIdx > 0 && colonIdx <= 48 && colonIdx < cleaned.length - 1) {
+        items.push({
+          title: cleaned.slice(0, colonIdx).trim(),
+          text: cleaned.slice(colonIdx + 1).trim(),
+        });
+      } else {
+        items.push({ text: cleaned });
+      }
+    } else if (items.length === 0) {
+      summaryLines.push(stripInlineMarkdown(line));
+    }
+  }
+
+  return {
+    summary: summaryLines.join(' ').trim(),
+    items,
+  };
+}
+
+export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '4.0.0',
+    title: 'Finance v4.0',
+    publishedAt: '',
+    summary: 'Instalación más rápida en teléfonos, historial de novedades y mejoras en Ingresos, Egresos y Cuentas.',
+    items: [
+      {
+        title: 'Instalación mucho más rápida',
+        text: 'Se eliminó la librería pesada WorkManager y permisos innecesarios de segundo plano, reemplazándola por el programador nativo de Android para evitar bloqueos al instalar.',
+      },
+      {
+        title: 'Detalle de novedades en Actualizaciones',
+        text: 'Ahora puedes ver exactamente qué se agregó y corrigió en la versión nueva y consultar el historial de versiones anteriores.',
+      },
+      {
+        title: 'Botón rápido en Ingresos y Egresos',
+        text: 'Se agregó el botón "Agregar ingreso" y "Agregar egreso" directamente dentro de cada pestaña.',
+      },
+      {
+        title: 'Cuentas iniciales limpias',
+        text: 'Se quitó Banesco como cuenta predeterminada; ahora inicias solo con Efectivo (USD) y Efectivo (Bs).',
+      },
+    ],
+  },
+  {
+    version: '3.0.0',
+    title: 'Finance v3.0',
+    publishedAt: '',
+    summary: 'Sincronización de tasas en segundo plano y detalle de novedades.',
+    items: [
+      {
+        title: 'Tasas cada 6 horas',
+        text: 'Actualiza Dólar BCV, Euro BCV, USDT Binance y Paralelo en segundo plano conservando siempre el último dato válido.',
+      },
+      {
+        title: 'Notificación nativa',
+        text: 'Aviso cada 6 horas "Finance: tasa actualizada" con Euro, Dólar y USDT (activable en Ajustes > Notificaciones).',
+      },
+      {
+        title: 'Qué se actualizó',
+        text: 'El panel de Actualizaciones ahora muestra de forma limpia los cambios, mejoras y correcciones de cada versión.',
+      },
+    ],
+  },
+  {
+    version: '2.0.0',
+    title: 'Finance v2.0',
+    publishedAt: '',
+    summary: 'Actualizador integrado y correcciones clave de interfaz.',
+    items: [
+      {
+        title: 'Actualizador en Menú',
+        text: 'Comprueba, descarga e instala nuevas versiones sin entrar a GitHub.',
+      },
+      {
+        title: 'Semicírculo en Cuentas',
+        text: 'Separación fija de 6 px entre segmentos para evitar solapamientos.',
+      },
+      {
+        title: 'Botón Atrás en Android',
+        text: 'Vuelve a la pantalla anterior o cierra modales antes de salir de la app.',
+      },
+      {
+        title: 'Modo claro bloqueado',
+        text: 'Se mantiene siempre en tema claro sin importar el ajuste del teléfono.',
+      },
+      {
+        title: 'Bs y USDT en Inicio',
+        text: 'Selector Bs antes de USD en Mi balance y tarjeta de USDT en Mis balances.',
+      },
+      {
+        title: 'Asistente',
+        text: 'Pantalla limpia de Próximamente hasta su próxima actualización.',
+      },
+    ],
+  },
+  {
+    version: '1.0.0',
+    title: 'Finance v1.0',
+    publishedAt: '',
+    summary: 'Primera versión oficial optimizada para Android.',
+    items: [
+      {
+        title: 'APK optimizada',
+        text: 'Compilación con R8 (2.80 MB), sin QUERY_ALL_PACKAGES y paquete limpio com.financeve.app.',
+      },
+      {
+        title: 'Perfil y niveles',
+        text: 'Foto circular, nombre editable desde el menú de tres puntos y rasgos progresivos por movimientos.',
+      },
+      {
+        title: 'Alertas estilizadas',
+        text: 'Todas las ventanas emergentes, confirmaciones y hojas inferiores unificadas.',
+      },
+    ],
+  },
+];
 
 function parseSemverParts(raw: string): [number, number, number] {
   const cleaned = (raw || '').trim().replace(/^v/i, '').split(/[-+]/)[0];
@@ -90,10 +251,10 @@ export async function getInstalledAppVersion(): Promise<{
     try {
       return await AppUpdater.getInstalledVersion();
     } catch {
-      return { versionName: FALLBACK_VERSION, versionCode: 2 };
+      return { versionName: FALLBACK_VERSION, versionCode: 4 };
     }
   }
-  return { versionName: FALLBACK_VERSION, versionCode: 2 };
+  return { versionName: FALLBACK_VERSION, versionCode: 4 };
 }
 
 export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
@@ -104,7 +265,7 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(
-      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+      `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=10`,
       {
         cache: 'no-store',
         signal: controller.signal,
@@ -116,7 +277,15 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    const data = (await res.json()) as GithubReleaseResponse;
+    const list = (await res.json()) as GithubReleaseResponse[];
+    const stable = (Array.isArray(list) ? list : []).filter(
+      (r) => !r.draft && !r.prerelease
+    );
+    const data = stable[0] || list[0];
+    if (!data) {
+      throw new Error('No hay releases publicadas.');
+    }
+
     const rawTag = data.tag_name || currentVersion;
     const latestVersion = rawTag.replace(/^v/i, '');
     const assets = Array.isArray(data.assets) ? data.assets : [];
@@ -127,6 +296,18 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
     const hasUpdate = Boolean(
       apkAsset?.browser_download_url && compareSemver(latestVersion, currentVersion) > 0
     );
+
+    const parsedChangelog: ReleaseChangelogEntry[] = stable.map((rel) => {
+      const ver = (rel.tag_name || '').replace(/^v/i, '');
+      const parsed = parseReleaseNotes(rel.body || '');
+      return {
+        version: ver,
+        title: rel.name || `Finance v${ver}`,
+        publishedAt: rel.published_at || '',
+        summary: parsed.summary,
+        items: parsed.items,
+      };
+    });
 
     return {
       currentVersion,
@@ -140,6 +321,7 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
       apkSizeBytes: apkAsset?.size || 0,
       releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases/latest`,
       checkedAt: new Date().toISOString(),
+      changelog: parsedChangelog.length > 0 ? parsedChangelog : LOCAL_CHANGELOG_FALLBACK,
     };
   } finally {
     clearTimeout(timer);

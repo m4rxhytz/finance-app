@@ -7,6 +7,7 @@ import {
   BarChart3,
   Calculator,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   CreditCard,
   Database,
@@ -17,6 +18,7 @@ import {
   Settings,
   ShieldAlert,
   ShoppingCart,
+  Sparkles,
   Tag,
   Target,
   User,
@@ -30,7 +32,11 @@ import {
   formatBytesMb,
   getInstalledAppVersion,
   installCachedUpdate,
+  LOCAL_CHANGELOG_FALLBACK,
   openInstallPermissionSettings,
+  parseReleaseNotes,
+  type ReleaseBullet,
+  type ReleaseChangelogEntry,
 } from '@/lib/app-updater';
 import { exportTransactionsCsv } from '@/lib/db';
 
@@ -52,6 +58,7 @@ export default function MenuPage() {
   const [needsInstallPerm, setNeedsInstallPerm] = useState(false);
   const [cachedApkName, setCachedApkName] = useState('');
   const [updateError, setUpdateError] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
     getInstalledAppVersion().then((v) => {
@@ -135,6 +142,17 @@ export default function MenuPage() {
       hour12: true,
     });
   })();
+
+  const allChangelog: ReleaseChangelogEntry[] =
+    updateInfo?.changelog && updateInfo.changelog.length > 0
+      ? updateInfo.changelog
+      : LOCAL_CHANGELOG_FALLBACK;
+
+  const latestChangelog = allChangelog[0];
+  const previousChangelogs = allChangelog.slice(1);
+  const parsedPendingNotes = updateInfo?.hasUpdate
+    ? parseReleaseNotes(updateInfo.releaseNotes || '')
+    : null;
 
   const handleExportCsv = () => {
     const csv = exportTransactionsCsv(transactions, accounts, categories);
@@ -417,10 +435,11 @@ export default function MenuPage() {
               </div>
             ) : updateInfo?.hasUpdate ? (
               <div className="space-y-3">
-                <div className="rounded-2xl bg-[var(--acc-soft-bg)]/60 border border-[var(--acc-border)] p-4 space-y-2">
+                <div className="rounded-2xl bg-[var(--acc-soft-bg)]/50 border border-[var(--acc-border)] p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-extrabold text-slate-900">
-                      {updateInfo.releaseTitle}
+                    <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
+                      <Sparkles className="w-4 h-4 text-[var(--acc-text)]" />
+                      Qué incluye v{updateInfo.latestVersion}
                     </span>
                     {updateInfo.apkSizeBytes > 0 && (
                       <span className="text-[11px] font-bold text-slate-600 tabular-nums shrink-0">
@@ -428,10 +447,11 @@ export default function MenuPage() {
                       </span>
                     )}
                   </div>
-                  {updateInfo.releaseNotes && (
-                    <p className="text-xs leading-relaxed text-slate-600 whitespace-pre-line max-h-40 overflow-y-auto">
-                      {updateInfo.releaseNotes}
-                    </p>
+                  {parsedPendingNotes && (
+                    <ChangelogList
+                      summary={parsedPendingNotes.summary}
+                      items={parsedPendingNotes.items}
+                    />
                   )}
                 </div>
 
@@ -517,6 +537,25 @@ export default function MenuPage() {
                   </div>
                 </div>
 
+                {/* Qué se actualizó en la versión actual */}
+                {latestChangelog && (
+                  <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                        <Sparkles className="w-3.5 h-3.5 text-[var(--acc-text)]" />
+                        Qué se actualizó en v{currentVersion}
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500">
+                        Actual
+                      </span>
+                    </div>
+                    <ChangelogList
+                      summary={latestChangelog.summary}
+                      items={latestChangelog.items}
+                    />
+                  </div>
+                )}
+
                 <button
                   type="button"
                   disabled={updateChecking}
@@ -530,8 +569,81 @@ export default function MenuPage() {
                 </button>
               </div>
             )}
+
+            {/* Collapsible Previous Versions History */}
+            {previousChangelogs.length > 0 && (
+              <div className="pt-1 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowHistory((v) => !v)}
+                  className="w-full py-2 flex items-center justify-between text-xs font-bold text-slate-600"
+                >
+                  <span>Ver historial de versiones anteriores</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 transition-transform ${
+                      showHistory ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {showHistory && (
+                  <div className="space-y-2.5 pt-1.5">
+                    {previousChangelogs.map((entry) => (
+                      <div
+                        key={entry.version}
+                        className="rounded-2xl bg-slate-50 border border-slate-200/70 p-3.5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-slate-900">
+                            {entry.title}
+                          </span>
+                          <span className="text-[10px] font-bold text-slate-400 tabular-nums">
+                            v{entry.version}
+                          </span>
+                        </div>
+                        <ChangelogList summary={entry.summary} items={entry.items} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+function ChangelogList({
+  summary,
+  items,
+}: {
+  summary?: string;
+  items: ReleaseBullet[];
+}) {
+  return (
+    <div className="space-y-2">
+      {summary && (
+        <p className="text-xs text-slate-500 leading-relaxed">{summary}</p>
+      )}
+      {items.length > 0 && (
+        <ul className="space-y-1.5">
+          {items.map((item, idx) => (
+            <li
+              key={`${item.title || 'item'}-${idx}`}
+              className="flex items-start gap-2 text-xs leading-snug"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--acc-primary)] mt-1.5 shrink-0" />
+              <span className="text-slate-600">
+                {item.title && (
+                  <span className="font-bold text-slate-900">{item.title}: </span>
+                )}
+                {item.text}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

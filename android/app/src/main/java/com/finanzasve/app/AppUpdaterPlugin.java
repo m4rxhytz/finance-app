@@ -48,7 +48,17 @@ public class AppUpdaterPlugin extends Plugin {
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(uri, "application/vnd.android.package-archive");
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        ctx.startActivity(intent);
+        if (getActivity() != null) {
+            getActivity().runOnUiThread(() -> {
+                try {
+                    getActivity().startActivity(intent);
+                } catch (Exception ignored) {
+                    ctx.startActivity(intent);
+                }
+            });
+        } else {
+            ctx.startActivity(intent);
+        }
     }
 
     @PluginMethod
@@ -122,7 +132,7 @@ public class AppUpdaterPlugin extends Plugin {
                     conn.setInstanceFollowRedirects(false);
                     conn.setConnectTimeout(15000);
                     conn.setReadTimeout(30000);
-                    conn.setRequestProperty("User-Agent", "FinanceApp-Updater/2.0");
+                    conn.setRequestProperty("User-Agent", "FinanceApp-Updater/4.0");
                     conn.setRequestProperty("Accept", "application/octet-stream, */*");
                     conn.connect();
 
@@ -156,6 +166,17 @@ public class AppUpdaterPlugin extends Plugin {
                 long downloaded = 0;
                 int lastReportedPct = -1;
 
+                File cacheDir = ctx.getCacheDir();
+                File[] oldFiles = cacheDir != null ? cacheDir.listFiles() : null;
+                if (oldFiles != null) {
+                    for (File f : oldFiles) {
+                        if (f.isFile() && f.getName().startsWith("Finance-") && f.getName().endsWith(".apk")) {
+                            //noinspection ResultOfMethodCallIgnored
+                            f.delete();
+                        }
+                    }
+                }
+
                 if (outFile.exists()) {
                     //noinspection ResultOfMethodCallIgnored
                     outFile.delete();
@@ -183,6 +204,7 @@ public class AppUpdaterPlugin extends Plugin {
                         }
                     }
                     fos.flush();
+                    fos.getFD().sync();
                 }
 
                 if (!outFile.exists() || outFile.length() < 100_000L) {
@@ -211,6 +233,17 @@ public class AppUpdaterPlugin extends Plugin {
                 ret.put("sizeBytes", outFile.length());
                 call.resolve(ret);
             } catch (Exception e) {
+                File cacheDir = ctx.getCacheDir();
+                File[] oldFiles = cacheDir != null ? cacheDir.listFiles() : null;
+                if (oldFiles != null) {
+                    for (File f : oldFiles) {
+                        if (f.isFile() && f.getName().startsWith("Finance-") && f.getName().endsWith(".apk")) {
+                            //noinspection ResultOfMethodCallIgnored
+                            f.delete();
+                        }
+                    }
+                }
+
                 if (outFile.exists()) {
                     //noinspection ResultOfMethodCallIgnored
                     outFile.delete();

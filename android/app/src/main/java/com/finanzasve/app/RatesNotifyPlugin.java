@@ -20,8 +20,8 @@ public class RatesNotifyPlugin extends Plugin {
         try {
             boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
             Context ctx = getContext().getApplicationContext();
-            RatesSyncWorker.setNotificationsEnabled(ctx, enabled);
-            RatesSyncWorker.schedulePeriodic(ctx);
+            RatesSyncHelper.setNotificationsEnabled(ctx, enabled);
+            RatesSyncHelper.schedulePeriodic(ctx);
             JSObject ret = new JSObject();
             ret.put("configured", true);
             ret.put("enabled", enabled);
@@ -71,7 +71,7 @@ public class RatesNotifyPlugin extends Plugin {
     @PluginMethod
     public void getLastSyncedRates(PluginCall call) {
         try {
-            RatesSyncWorker.RateSnapshot snap = RatesSyncWorker.getSavedSnapshot(getContext());
+            RatesSyncHelper.RateSnapshot snap = RatesSyncHelper.getSavedSnapshot(getContext());
             boolean hasData = snap.bcvUsd > 0 && snap.updatedAt != null && !snap.updatedAt.isEmpty();
             JSObject ret = new JSObject();
             ret.put("hasData", hasData);
@@ -93,8 +93,8 @@ public class RatesNotifyPlugin extends Plugin {
         final Context ctx = getContext().getApplicationContext();
         new Thread(() -> {
             try {
-                RatesSyncWorker.RateSnapshot snap = RatesSyncWorker.fetchAndSaveRates(ctx);
-                boolean notified = RatesSyncWorker.postRateNotification(ctx, snap);
+                RatesSyncHelper.RateSnapshot snap = RatesSyncHelper.fetchAndSaveRates(ctx);
+                boolean notified = RatesSyncHelper.postRateNotification(ctx, snap);
                 JSObject ret = new JSObject();
                 ret.put("notified", notified);
                 ret.put("fetchedLive", snap.fetchedLive);
