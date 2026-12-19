@@ -10,6 +10,8 @@ import {
   Cloud,
   CloudDownload,
   CloudUpload,
+  Eye,
+  EyeOff,
   Lock,
   LogOut,
   Shield,
@@ -42,11 +44,14 @@ export default function CuentaNubePage() {
   const [authBusy, setAuthBusy] = useState(false);
   const [authMsg, setAuthMsg] = useState('');
   const [authError, setAuthError] = useState('');
+  const [showAuthPass, setShowAuthPass] = useState(false);
 
   const [backupMeta, setBackupMeta] = useState<CloudBackupMeta>({ exists: false });
   const [uploadPass, setUploadPass] = useState('');
   const [uploadPassConfirm, setUploadPassConfirm] = useState('');
   const [restorePass, setRestorePass] = useState('');
+  const [showUploadPass, setShowUploadPass] = useState(false);
+  const [showRestorePass, setShowRestorePass] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
   const [backupError, setBackupError] = useState('');
@@ -88,9 +93,15 @@ export default function CuentaNubePage() {
         }
       }
     } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'No se pudo completar la operación.'
-      );
+      const rawMsg =
+        err instanceof Error ? err.message : 'No se pudo completar la operación.';
+      if (/invalid login credentials/i.test(rawMsg)) {
+        setAuthError(
+          'Correo o contraseña incorrectos. Revisa mayúsculas, minúsculas o espacios.'
+        );
+      } else {
+        setAuthError(rawMsg);
+      }
     } finally {
       setAuthBusy(false);
     }
@@ -311,6 +322,9 @@ export default function CuentaNubePage() {
               <input
                 type="email"
                 required
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="tu@correo.com"
@@ -322,15 +336,32 @@ export default function CuentaNubePage() {
               <label className="block text-[11px] font-bold text-slate-500 mb-1">
                 Contraseña (mínimo 8 caracteres)
               </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-slate-400"
-              />
+              <div className="relative">
+                <input
+                  type={showAuthPass ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-slate-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAuthPass((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition"
+                  aria-label={showAuthPass ? 'Ocultar contraseña' : 'Ver contraseña'}
+                >
+                  {showAuthPass ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
             </div>
 
             {authError && (
@@ -460,20 +491,54 @@ export default function CuentaNubePage() {
                 <CloudUpload className="w-3.5 h-3.5" />
                 <span>Subir respaldo cifrado</span>
               </div>
-              <input
-                type="password"
-                value={uploadPass}
-                onChange={(e) => setUploadPass(e.target.value)}
-                placeholder="Clave de cifrado (mín. 8 caracteres)"
-                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
-              />
-              <input
-                type="password"
-                value={uploadPassConfirm}
-                onChange={(e) => setUploadPassConfirm(e.target.value)}
-                placeholder="Confirmar clave de cifrado"
-                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
-              />
+              <div className="relative">
+                <input
+                  type={showUploadPass ? 'text' : 'password'}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={uploadPass}
+                  onChange={(e) => setUploadPass(e.target.value)}
+                  placeholder="Clave de cifrado (mín. 8 caracteres)"
+                  className="w-full pl-3 pr-10 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowUploadPass((v) => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 transition"
+                  aria-label={showUploadPass ? 'Ocultar clave' : 'Ver clave'}
+                >
+                  {showUploadPass ? (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={showUploadPass ? 'text' : 'password'}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={uploadPassConfirm}
+                  onChange={(e) => setUploadPassConfirm(e.target.value)}
+                  placeholder="Confirmar clave de cifrado"
+                  className="w-full pl-3 pr-10 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowUploadPass((v) => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 transition"
+                  aria-label={showUploadPass ? 'Ocultar clave' : 'Ver clave'}
+                >
+                  {showUploadPass ? (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
               <p className="text-[10px] text-amber-700 leading-snug">
                 Importante: si olvidas esta clave, nadie (ni el administrador) puede recuperar tu respaldo.
               </p>
@@ -495,13 +560,30 @@ export default function CuentaNubePage() {
                 <CloudDownload className="w-3.5 h-3.5" />
                 <span>Restaurar desde la nube</span>
               </div>
-              <input
-                type="password"
-                value={restorePass}
-                onChange={(e) => setRestorePass(e.target.value)}
-                placeholder="Tu clave de cifrado"
-                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
-              />
+              <div className="relative">
+                <input
+                  type={showRestorePass ? 'text' : 'password'}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={restorePass}
+                  onChange={(e) => setRestorePass(e.target.value)}
+                  placeholder="Tu clave de cifrado"
+                  className="w-full pl-3 pr-10 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowRestorePass((v) => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 transition"
+                  aria-label={showRestorePass ? 'Ocultar clave' : 'Ver clave'}
+                >
+                  {showRestorePass ? (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
               <button
                 type="submit"
                 disabled={backupBusy || !backupMeta.exists}

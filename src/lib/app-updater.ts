@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '6.0';
+const FALLBACK_VERSION = '6.1';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -140,6 +140,22 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '6.1.0',
+    title: 'Finance v6.1',
+    publishedAt: '',
+    summary: 'Mejoras de inicio de sesión y verificación de correo en la nube.',
+    items: [
+      {
+        title: 'Ver contraseña al escribir',
+        text: 'Nuevo botón del ojito en Cuenta y Nube (inicio de sesión, registro y claves de respaldo cifrado), sin autocorrección ni mayúscula automática del teclado.',
+      },
+      {
+        title: 'Confirmación de correo en la nube',
+        text: 'Enlace de verificación apuntando a GitHub Pages (sin redirecciones locales).',
+      },
+    ],
+  },
   {
     version: '6.0.0',
     title: 'Finance v6.0',
@@ -353,10 +369,10 @@ export async function getInstalledAppVersion(): Promise<{
     try {
       return await AppUpdater.getInstalledVersion();
     } catch {
-      return { versionName: FALLBACK_VERSION, versionCode: 8 };
+      return { versionName: FALLBACK_VERSION, versionCode: 9 };
     }
   }
-  return { versionName: FALLBACK_VERSION, versionCode: 8 };
+  return { versionName: FALLBACK_VERSION, versionCode: 9 };
 }
 
 export async function checkForAppUpdate(): Promise<UpdateCheckResult> {

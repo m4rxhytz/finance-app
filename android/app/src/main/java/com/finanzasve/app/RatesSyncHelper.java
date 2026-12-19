@@ -167,7 +167,7 @@ public final class RatesSyncHelper {
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "FinanceApp/6.0");
+            conn.setRequestProperty("User-Agent", "FinanceApp/6.1");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }
@@ -530,7 +530,7 @@ public final class RatesSyncHelper {
             conn.setRequestProperty("Accept", "application/json");
             conn.setRequestProperty("apikey", apiKey);
             conn.setRequestProperty("Authorization", "Bearer " + apiKey);
-            conn.setRequestProperty("User-Agent", "FinanceApp/6.0");
+            conn.setRequestProperty("User-Agent", "FinanceApp/6.1");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }
