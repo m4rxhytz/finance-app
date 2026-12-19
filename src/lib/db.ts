@@ -141,6 +141,38 @@ export const DEFAULT_SETTINGS: AppSettings = {
   bankScanPrompted: false,
 };
 
+const CLEAN_RESET_FLAG_KEY = 'finance_clean_reset_v71';
+const ICONS_MIGRATED_FLAG_KEY = 'finance_icons_migrated_v1';
+
+function buildCleanCashAccounts(nowIso: string): Account[] {
+  return [
+    {
+      id: 'acc-efectivo-usd',
+      name: 'Efectivo (USD)',
+      institution: 'Efectivo',
+      group: 'cash',
+      currency: 'USD',
+      initialBalance: 0,
+      color: '#10B981',
+      icon: 'Banknote',
+      favorite: false,
+      createdAt: nowIso,
+    },
+    {
+      id: 'acc-efectivo-ves',
+      name: 'Efectivo (Bs)',
+      institution: 'Efectivo',
+      group: 'cash',
+      currency: 'VES',
+      initialBalance: 0,
+      color: '#F59E0B',
+      icon: 'Banknote',
+      favorite: false,
+      createdAt: nowIso,
+    },
+  ];
+}
+
 let initPromise: Promise<void> | null = null;
 
 export async function ensureInitialized(): Promise<void> {
@@ -150,9 +182,83 @@ export async function ensureInitialized(): Promise<void> {
   initPromise = (async () => {
     const nowIso = new Date().toISOString();
 
-    const existingSettings = await db.settings.get('main');
+    // One-time clean reset for v7.1: clears all local financial records & widgets
+    // while strictly preserving the user's cloud session, profile, PIN, preferences & rates.
+    let needsCleanReset = false;
+    try {
+      needsCleanReset = window.localStorage.getItem(CLEAN_RESET_FLAG_KEY) !== '1';
+    } catch {
+      needsCleanReset = false;
+    }
+
+    if (needsCleanReset) {
+      await db.transaction(
+        'rw',
+        [
+          db.accounts,
+          db.transactions,
+          db.budgets,
+          db.budgetPlans,
+          db.templates,
+          db.goals,
+          db.debts,
+          db.recurring,
+          db.scheduledTransactions,
+          db.shoppingItems,
+          db.creditCards,
+          db.cryptoHoldings,
+          db.settings,
+        ],
+        async () => {
+          await Promise.all([
+            db.accounts.clear(),
+            db.transactions.clear(),
+            db.budgets.clear(),
+            db.budgetPlans.clear(),
+            db.templates.clear(),
+            db.goals.clear(),
+            db.debts.clear(),
+            db.recurring.clear(),
+            db.scheduledTransactions.clear(),
+            db.shoppingItems.clear(),
+            db.creditCards.clear(),
+            db.cryptoHoldings.clear(),
+          ]);
+
+          await db.accounts.bulkPut(buildCleanCashAccounts(nowIso));
+
+          const existing = await db.settings.get('main');
+          if (existing) {
+            await db.settings.put({
+              ...existing,
+              id: 'main',
+              homeWidgets: [],
+              extraBalanceCards: [],
+            });
+          }
+        }
+      );
+      try {
+        window.localStorage.setItem(CLEAN_RESET_FLAG_KEY, '1');
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    // Parallelize initial read checks to minimize cold-start IndexedDB waterfall
+    const [existingSettings, catCount, accCount, cachedRates, historyCount] =
+      await Promise.all([
+        db.settings.get('main'),
+        db.categories.count(),
+        db.accounts.count(),
+        db.ratesCache.get('latest'),
+        db.ratesHistory.count(),
+      ]);
+
+    const writes: Promise<unknown>[] = [];
+
     if (!existingSettings) {
-      await db.settings.put(DEFAULT_SETTINGS);
+      writes.push(db.settings.put(DEFAULT_SETTINGS));
     } else {
       const upgradeDefaultProfile =
         (existingSettings.userInitials === 'MP' && existingSettings.userName === 'Mi Perfil') ||
@@ -178,78 +284,83 @@ export async function ensureInitialized(): Promise<void> {
           ? existingSettings.homeWidgets
           : DEFAULT_SETTINGS.homeWidgets,
       };
-      await db.settings.put(merged);
-    }
-
-    const allCats = await db.categories.toArray();
-    if (allCats.length === 0 || !allCats.some((c) => Boolean(c.parentId))) {
-      await db.categories.bulkPut(getDefaultCategories(nowIso));
-    } else {
-      const migratedCats = allCats
-        .filter((c) => /[^\x00-\x7F]/.test(c.emoji || ''))
-        .map((c) => ({ ...c, emoji: resolveIconKey(c.emoji) }));
-      if (migratedCats.length > 0) {
-        await db.categories.bulkPut(migratedCats);
+      // Only write when something actually changed to avoid invalidating liveQueries on boot
+      if (JSON.stringify(existingSettings) !== JSON.stringify(merged)) {
+        writes.push(db.settings.put(merged));
       }
     }
 
-    const allGoals = await db.goals.toArray();
-    const migratedGoals = allGoals
-      .filter((g) => /[^\x00-\x7F]/.test(g.emoji || ''))
-      .map((g) => ({ ...g, emoji: resolveIconKey(g.emoji) }));
-    if (migratedGoals.length > 0) {
-      await db.goals.bulkPut(migratedGoals);
+    let iconsMigrated = false;
+    try {
+      iconsMigrated = window.localStorage.getItem(ICONS_MIGRATED_FLAG_KEY) === '1';
+    } catch {
+      iconsMigrated = false;
     }
 
-    const accCount = await db.accounts.count();
-    if (accCount === 0) {
-      await db.accounts.bulkPut([
-        {
-          id: 'acc-efectivo-usd',
-          name: 'Efectivo (USD)',
-          institution: 'Efectivo',
-          group: 'cash',
-          currency: 'USD',
-          initialBalance: 0,
-          color: '#10B981',
-          icon: 'Banknote',
-          favorite: false,
-          createdAt: nowIso,
-        },
-        {
-          id: 'acc-efectivo-ves',
-          name: 'Efectivo (Bs)',
-          institution: 'Efectivo',
-          group: 'cash',
-          currency: 'VES',
-          initialBalance: 0,
-          color: '#F59E0B',
-          icon: 'Banknote',
-          favorite: false,
-          createdAt: nowIso,
-        },
+    if (catCount === 0) {
+      writes.push(db.categories.bulkPut(getDefaultCategories(nowIso)));
+      try {
+        window.localStorage.setItem(ICONS_MIGRATED_FLAG_KEY, '1');
+      } catch {
+        // ignore
+      }
+    } else if (!iconsMigrated) {
+      const [allCats, allGoals] = await Promise.all([
+        db.categories.toArray(),
+        db.goals.toArray(),
       ]);
+      if (!allCats.some((c) => Boolean(c.parentId))) {
+        writes.push(db.categories.bulkPut(getDefaultCategories(nowIso)));
+      } else {
+        const migratedCats = allCats
+          .filter((c) => /[^\x00-\x7F]/.test(c.emoji || ''))
+          .map((c) => ({ ...c, emoji: resolveIconKey(c.emoji) }));
+        if (migratedCats.length > 0) {
+          writes.push(db.categories.bulkPut(migratedCats));
+        }
+      }
+      const migratedGoals = allGoals
+        .filter((g) => /[^\x00-\x7F]/.test(g.emoji || ''))
+        .map((g) => ({ ...g, emoji: resolveIconKey(g.emoji) }));
+      if (migratedGoals.length > 0) {
+        writes.push(db.goals.bulkPut(migratedGoals));
+      }
+      try {
+        window.localStorage.setItem(ICONS_MIGRATED_FLAG_KEY, '1');
+      } catch {
+        // ignore
+      }
     }
 
-    const cachedRates = await db.ratesCache.get('latest');
+    if (accCount === 0) {
+      writes.push(db.accounts.bulkPut(buildCleanCashAccounts(nowIso)));
+    }
+
     if (!cachedRates) {
-      await db.ratesCache.put({
-        id: 'latest',
-        ...DEFAULT_FALLBACK_RATES,
-      });
+      writes.push(
+        db.ratesCache.put({
+          id: 'latest',
+          ...DEFAULT_FALLBACK_RATES,
+        })
+      );
     }
 
-    const historyCount = await db.ratesHistory.count();
     if (historyCount === 0) {
       const seed = cachedRates ?? DEFAULT_FALLBACK_RATES;
-      await db.ratesHistory.put({
-        date: getTodayIsoDate(),
-        bcvUsd: seed.bcvUsd,
-        bcvEur: seed.bcvEur,
-        usdtBinance: seed.usdtBinance,
-        paralelo: seed.paralelo,
-        updatedAt: seed.updatedAt || nowIso,
-      });
+      writes.push(
+        db.ratesHistory.put({
+          date: getTodayIsoDate(),
+          bcvUsd: seed.bcvUsd,
+          bcvEur: seed.bcvEur,
+          usdtBinance: seed.usdtBinance,
+          paralelo: seed.paralelo,
+          updatedAt: seed.updatedAt || nowIso,
+        })
+      );
+    }
+
+    if (writes.length > 0) {
+      await Promise.all(writes);
     }
   })().catch((err) => {
     initPromise = null;
@@ -531,356 +642,6 @@ export function exportTransactionsCsv(
     });
 
   return '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\r\n');
-}
-
-export async function loadDemoData(): Promise<void> {
-  const now = new Date();
-  const nowIso = now.toISOString();
-  const monthKey = getCurrentMonthKey();
-  const dayOffset = (days: number) => {
-    const d = new Date(now);
-    d.setDate(d.getDate() - days);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-      d.getDate()
-    ).padStart(2, '0')}`;
-  };
-
-  const demoAccounts: Account[] = [
-    {
-      id: 'acc-banesco-ves',
-      name: 'Banesco',
-      institution: 'Banesco',
-      group: 'national',
-      currency: 'VES',
-      initialBalance: 18500,
-      color: '#007A33',
-      icon: 'Landmark',
-      favorite: true,
-      createdAt: nowIso,
-    },
-    {
-      id: 'acc-mercantil-ves',
-      name: 'Mercantil Pago Móvil',
-      institution: 'Mercantil',
-      group: 'national',
-      currency: 'VES',
-      initialBalance: 9400,
-      color: '#004B87',
-      icon: 'Smartphone',
-      favorite: false,
-      createdAt: nowIso,
-    },
-    {
-      id: 'acc-zelle-usd',
-      name: 'Zelle Personal',
-      institution: 'Zelle',
-      group: 'international',
-      currency: 'USD',
-      initialBalance: 320,
-      color: '#6D1ED4',
-      icon: 'Globe',
-      favorite: true,
-      createdAt: nowIso,
-    },
-    {
-      id: 'acc-zinli-usd',
-      name: 'Zinli',
-      institution: 'Zinli',
-      group: 'international',
-      currency: 'USD',
-      initialBalance: 65,
-      color: '#059669',
-      icon: 'CreditCard',
-      favorite: false,
-      createdAt: nowIso,
-    },
-    {
-      id: 'acc-binance-usdt',
-      name: 'Binance P2P',
-      institution: 'Binance',
-      group: 'crypto',
-      currency: 'USDT',
-      initialBalance: 240,
-      color: '#F59E0B',
-      icon: 'Coins',
-      favorite: true,
-      createdAt: nowIso,
-    },
-    {
-      id: 'acc-efectivo-usd',
-      name: 'Efectivo (USD)',
-      institution: 'Efectivo',
-      group: 'cash',
-      currency: 'USD',
-      initialBalance: 145,
-      color: '#10B981',
-      icon: 'Banknote',
-      favorite: false,
-      createdAt: nowIso,
-    },
-    {
-      id: 'acc-efectivo-ves',
-      name: 'Efectivo (Bs)',
-      institution: 'Efectivo',
-      group: 'cash',
-      currency: 'VES',
-      initialBalance: 2500,
-      color: '#F59E0B',
-      icon: 'Banknote',
-      favorite: false,
-      createdAt: nowIso,
-    },
-  ];
-
-  const demoTransactions: Transaction[] = [
-    {
-      id: 'tx-demo-1',
-      type: 'income',
-      amount: 450,
-      currency: 'USD',
-      accountId: 'acc-zelle-usd',
-      categoryId: 'cat-inc-ventas',
-      note: 'Proyecto freelance de diseño',
-      date: dayOffset(6),
-      source: 'manual',
-      createdAt: nowIso,
-    },
-    {
-      id: 'tx-demo-2',
-      type: 'income',
-      amount: 180,
-      currency: 'USDT',
-      accountId: 'acc-binance-usdt',
-      categoryId: 'cat-inc-salario',
-      note: 'Pago quincenal en USDT',
-      date: dayOffset(4),
-      source: 'manual',
-      createdAt: nowIso,
-    },
-    {
-      id: 'tx-demo-3',
-      type: 'transfer',
-      amount: 50,
-      currency: 'USDT',
-      accountId: 'acc-binance-usdt',
-      toAccountId: 'acc-banesco-ves',
-      toAmount: 53795,
-      toCurrency: 'VES',
-      exchangeRateUsed: 1075.9,
-      note: 'Cambio P2P Binance a Banesco',
-      date: dayOffset(3),
-      source: 'manual',
-      createdAt: nowIso,
-    },
-    {
-      id: 'tx-demo-4',
-      type: 'expense',
-      amount: 18400,
-      currency: 'VES',
-      accountId: 'acc-banesco-ves',
-      categoryId: 'cat-exp-mercado',
-      note: 'Compra semanal en supermercado',
-      date: dayOffset(2),
-      source: 'voice-local',
-      createdAt: nowIso,
-    },
-    {
-      id: 'tx-demo-5',
-      type: 'expense',
-      amount: 4200,
-      currency: 'VES',
-      accountId: 'acc-mercantil-ves',
-      categoryId: 'cat-exp-cafe',
-      note: 'Café y almuerzo ejecutivo',
-      date: dayOffset(1),
-      source: 'voice-ai',
-      createdAt: nowIso,
-    },
-    {
-      id: 'tx-demo-6',
-      type: 'expense',
-      amount: 25,
-      currency: 'USD',
-      accountId: 'acc-zinli-usd',
-      categoryId: 'cat-exp-servicios',
-      note: 'Fibra óptica e internet mensual',
-      date: dayOffset(1),
-      source: 'manual',
-      createdAt: nowIso,
-    },
-    {
-      id: 'tx-demo-7',
-      type: 'expense',
-      amount: 15,
-      currency: 'USD',
-      accountId: 'acc-efectivo-usd',
-      categoryId: 'cat-exp-transporte',
-      note: 'Gasolina y estacionamiento',
-      date: dayOffset(0),
-      source: 'voice-local',
-      createdAt: nowIso,
-    },
-  ];
-
-  const demoBudgets: Budget[] = [
-    {
-      id: 'bud-demo-1',
-      monthKey,
-      categoryId: 'cat-exp-mercado',
-      amount: 160,
-      currency: 'USD',
-      createdAt: nowIso,
-    },
-    {
-      id: 'bud-demo-2',
-      monthKey,
-      categoryId: 'cat-exp-cafe',
-      amount: 60,
-      currency: 'USD',
-      createdAt: nowIso,
-    },
-    {
-      id: 'bud-demo-3',
-      monthKey,
-      categoryId: 'cat-exp-servicios',
-      amount: 50,
-      currency: 'USD',
-      createdAt: nowIso,
-    },
-  ];
-
-  const demoGoals: Goal[] = [
-    {
-      id: 'goal-demo-1',
-      name: 'Fondo de Emergencia',
-      emoji: 'ShieldCheck',
-      targetAmount: 1000,
-      currentAmount: 420,
-      currency: 'USD',
-      createdAt: nowIso,
-    },
-    {
-      id: 'goal-demo-2',
-      name: 'Teléfono nuevo',
-      emoji: 'Smartphone',
-      targetAmount: 450,
-      currentAmount: 180,
-      currency: 'USDT',
-      createdAt: nowIso,
-    },
-  ];
-
-  const demoDebts: Debt[] = [
-    {
-      id: 'debt-demo-1',
-      kind: 'receivable',
-      person: 'Carlos Méndez',
-      amount: 45,
-      currency: 'USD',
-      note: 'Almuerzo y entradas',
-      paid: false,
-      createdAt: nowIso,
-    },
-    {
-      id: 'debt-demo-2',
-      kind: 'payable',
-      person: 'Condominio',
-      amount: 3200,
-      currency: 'VES',
-      note: 'Cuota del mes',
-      paid: false,
-      createdAt: nowIso,
-    },
-  ];
-
-  const demoRecurring: RecurringItem[] = [
-    {
-      id: 'rec-demo-1',
-      type: 'expense',
-      title: 'Fibra Óptica',
-      amount: 25,
-      currency: 'USD',
-      accountId: 'acc-zinli-usd',
-      categoryId: 'cat-exp-servicios',
-      dayOfMonth: 15,
-      active: true,
-      createdAt: nowIso,
-    },
-  ];
-
-  const demoShopping: ShoppingItem[] = [
-    {
-      id: 'shop-demo-1',
-      name: 'Harina PAN (2 kg)',
-      quantity: '2',
-      estimatedPrice: 2.5,
-      currency: 'USD',
-      checked: false,
-      createdAt: nowIso,
-    },
-    {
-      id: 'shop-demo-2',
-      name: 'Café molido 500g',
-      quantity: '1',
-      estimatedPrice: 6.0,
-      currency: 'USD',
-      checked: true,
-      createdAt: nowIso,
-    },
-  ];
-
-  const demoCards: CreditCard[] = [
-    {
-      id: 'card-demo-1',
-      name: 'Zinli Virtual',
-      bank: 'Zinli Visa',
-      currency: 'USD',
-      limitAmount: 500,
-      usedAmount: 65,
-      cutoffDay: 25,
-      dueDay: 5,
-      color: '#059669',
-      createdAt: nowIso,
-    },
-  ];
-
-  await db.transaction(
-    'rw',
-    [
-      db.accounts,
-      db.categories,
-      db.transactions,
-      db.budgets,
-      db.goals,
-      db.debts,
-      db.recurring,
-      db.shoppingItems,
-      db.creditCards,
-    ],
-    async () => {
-      const catCount = await db.categories.count();
-      if (catCount === 0) {
-        await db.categories.bulkPut(getDefaultCategories(nowIso));
-      }
-      await db.accounts.clear();
-      await db.transactions.clear();
-      await db.budgets.clear();
-      await db.goals.clear();
-      await db.debts.clear();
-      await db.recurring.clear();
-      await db.shoppingItems.clear();
-      await db.creditCards.clear();
-
-      await db.accounts.bulkPut(demoAccounts);
-      await db.transactions.bulkPut(demoTransactions);
-      await db.budgets.bulkPut(demoBudgets);
-      await db.goals.bulkPut(demoGoals);
-      await db.debts.bulkPut(demoDebts);
-      await db.recurring.bulkPut(demoRecurring);
-      await db.shoppingItems.bulkPut(demoShopping);
-      await db.creditCards.bulkPut(demoCards);
-    }
-  );
 }
 
 export async function resetAllData(): Promise<void> {

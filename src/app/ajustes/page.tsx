@@ -39,7 +39,6 @@ import {
   exportBackupJson,
   exportTransactionsCsv,
   importBackupJson,
-  loadDemoData,
   resetAllData,
 } from '@/lib/db';
 import { saveTextFile } from '@/lib/file-export';
@@ -247,22 +246,6 @@ function AjustesContent() {
     }
   };
 
-  const handleLoadDemo = async () => {
-    if (transactions.length > 0) {
-      const ok = await confirmDialog({
-        title: '¿Cargar datos de demostración?',
-        message: 'Esto reemplazará tus cuentas y movimientos actuales por datos de ejemplo de Venezuela.',
-        confirmText: 'Cargar demo',
-        cancelText: 'Cancelar',
-        tone: 'warning',
-      });
-      if (!ok) return;
-    }
-    await loadDemoData();
-    setBackupMsg('Datos de demostración cargados.');
-    showToast('Datos de demostración cargados', 'success');
-  };
-
   const handleReset = async () => {
     const ok = await confirmDialog({
       title: '¿Borrar todos los datos?',
@@ -458,7 +441,7 @@ function AjustesContent() {
       {/* Group 3: Detectar apps, IA Gemini & Respaldos */}
       {(matches('detectar escanear apps bancos billeteras') ||
         matches('ia gemini voz api key') ||
-        matches('respaldos json csv backup demo')) && (
+        matches('respaldos json csv backup')) && (
         <div className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
           {matches('detectar escanear apps bancos billeteras') && (
             <button
@@ -516,7 +499,7 @@ function AjustesContent() {
             </Link>
           )}
 
-          {matches('respaldos json csv backup demo') && (
+          {matches('respaldos json csv backup') && (
             <button
               type="button"
               onClick={() => setActiveSection('respaldos')}
@@ -527,7 +510,7 @@ function AjustesContent() {
                 <div>
                   <div className="text-sm font-bold">Respaldos y Datos</div>
                   <div className="text-xs text-slate-500 dark:text-zinc-400">
-                    Exportar JSON, CSV y datos demo
+                    Exportar y restaurar copias locales JSON / CSV
                   </div>
                 </div>
               </div>
@@ -1046,14 +1029,6 @@ function AjustesContent() {
                     Exportar CSV (Excel)
                   </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleLoadDemo}
-                  className="w-full py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold"
-                >
-                  Cargar datos de demostración (Venezuela)
-                </button>
 
                 {backupMsg && (
                   <div className="px-3.5 py-2.5 rounded-2xl bg-[var(--acc-soft-bg)] text-[var(--acc-soft-text)] text-xs font-semibold flex items-center gap-2">

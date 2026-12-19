@@ -1,4 +1,11 @@
-import type { BalanceRatePill, CryptoCoinId, CryptoPriceEntry } from '@/types/finance';
+import { formatCurrency } from '@/lib/rates';
+import type {
+  BalanceRatePill,
+  CryptoCoinId,
+  CryptoPriceEntry,
+  ExchangeRates,
+  ExtraBalanceCoin,
+} from '@/types/finance';
 
 export const DEFAULT_BALANCE_PILLS: BalanceRatePill[] = ['VES', 'USD', 'EUR', 'USDT'];
 
@@ -227,4 +234,28 @@ export function formatCryptoAmount(
     maximumFractionDigits: decimals,
   });
   return `${formatted} ${coin}`;
+}
+
+export function getExtraCoinUnitUsd(
+  coin: ExtraBalanceCoin,
+  rates: ExchangeRates
+): number {
+  if (coin === 'EUR') {
+    const usd = rates.bcvUsd > 0 ? rates.bcvUsd : 1;
+    const eur = rates.bcvEur > 0 ? rates.bcvEur : usd * 1.07;
+    return eur / usd;
+  }
+  const entry = rates.cryptoPrices?.[coin] ?? DEFAULT_FALLBACK_CRYPTO_PRICES[coin];
+  return entry.priceUsd > 0 ? entry.priceUsd : 0;
+}
+
+export function formatExtraCoinAmount(
+  amount: number,
+  coin: ExtraBalanceCoin,
+  hide = false
+): string {
+  if (coin === 'EUR') {
+    return formatCurrency(amount, 'EUR', { hide, spaceAfterSymbol: true });
+  }
+  return formatCryptoAmount(amount, coin, hide);
 }

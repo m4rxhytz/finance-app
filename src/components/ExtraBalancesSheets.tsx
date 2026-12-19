@@ -17,13 +17,17 @@ import {
   CRYPTO_PILL_IDS,
   DEFAULT_FALLBACK_CRYPTO_PRICES,
   formatCryptoAmount,
+  formatExtraCoinAmount,
   formatUsdMarketPrice,
   getBalancePillMeta,
+  getExtraCoinUnitUsd,
   isCryptoPill,
 } from '@/lib/crypto-catalog';
 import { db, generateId } from '@/lib/db';
 import { formatCurrency, formatRate } from '@/lib/rates';
-import type { ExchangeRates, ExtraBalanceCoin } from '@/types/finance';
+import type { ExtraBalanceCoin } from '@/types/finance';
+
+export { formatExtraCoinAmount, getExtraCoinUnitUsd };
 
 export const EXTRA_BALANCE_COINS: ExtraBalanceCoin[] = ['EUR', ...CRYPTO_PILL_IDS];
 
@@ -36,30 +40,6 @@ const QUICK_WALLET_PRESETS = [
   'MetaMask',
   'Efectivo',
 ];
-
-export function getExtraCoinUnitUsd(
-  coin: ExtraBalanceCoin,
-  rates: ExchangeRates
-): number {
-  if (coin === 'EUR') {
-    const usd = rates.bcvUsd > 0 ? rates.bcvUsd : 1;
-    const eur = rates.bcvEur > 0 ? rates.bcvEur : usd * 1.07;
-    return eur / usd;
-  }
-  const entry = rates.cryptoPrices?.[coin] ?? DEFAULT_FALLBACK_CRYPTO_PRICES[coin];
-  return entry.priceUsd > 0 ? entry.priceUsd : 0;
-}
-
-export function formatExtraCoinAmount(
-  amount: number,
-  coin: ExtraBalanceCoin,
-  hide = false
-): string {
-  if (coin === 'EUR') {
-    return formatCurrency(amount, 'EUR', { hide, spaceAfterSymbol: true });
-  }
-  return formatCryptoAmount(amount, coin, hide);
-}
 
 export function AddBalancePickerSheet({
   open,

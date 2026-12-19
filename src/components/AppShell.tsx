@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -24,9 +25,19 @@ import {
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
-import { AccountModal } from '@/components/AccountModal';
-import { BankScanModal } from '@/components/BankScanModal';
-import { QuickEntryModal } from '@/components/QuickEntryModal';
+
+const QuickEntryModal = dynamic(
+  () => import('@/components/QuickEntryModal').then((m) => m.QuickEntryModal),
+  { ssr: false }
+);
+const AccountModal = dynamic(
+  () => import('@/components/AccountModal').then((m) => m.AccountModal),
+  { ssr: false }
+);
+const BankScanModal = dynamic(
+  () => import('@/components/BankScanModal').then((m) => m.BankScanModal),
+  { ssr: false }
+);
 
 const PRIMARY_TABS = ['/', '/presupuestos', '/menu'];
 
@@ -41,20 +52,45 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = normalizePath(rawPathname || '/');
   const {
     ready,
+    coreReady,
     openQuickEntry,
     openAccountModal,
+    quickEntryOpen,
     accountModalOpen,
     editingAccount,
     closeAccountModal,
+    bankScanOpen,
     updateInfo,
   } = useApp();
 
   const [fabMenuOpen, setFabMenuOpen] = useState(false);
   const [debtSubOpen, setDebtSubOpen] = useState(false);
   const [splashPhase, setSplashPhase] = useState<'visible' | 'fading' | 'gone'>('visible');
+  const [splashFallbackReady, setSplashFallbackReady] = useState(false);
+
+  // If running inside native Android with the native splash overlay, skip painting
+  // a redundant web splash layer underneath it.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const nativeBridge = (
+      window as unknown as { FinanceSplash?: { hide?: () => void } }
+    ).FinanceSplash;
+    if (nativeBridge && typeof nativeBridge.hide === 'function') {
+      setSplashPhase('gone');
+    }
+  }, []);
+
+  // Safety cap so splash never hangs indefinitely even if an IDB table is slow
+  useEffect(() => {
+    if (!ready || coreReady) return;
+    const t = window.setTimeout(() => setSplashFallbackReady(true), 1600);
+    return () => window.clearTimeout(t);
+  }, [ready, coreReady]);
+
+  const canHideSplash = coreReady || splashFallbackReady;
 
   useEffect(() => {
-    if (!ready || typeof window === 'undefined') return;
+    if (!canHideSplash || typeof window === 'undefined') return;
     let raf1 = 0;
     let raf2 = 0;
     let fadeTimer = 0;
@@ -69,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           } catch {
             // Ignore on non-native environments
           }
-          // Let the native overlay perform the single smooth 520ms dissolve
+          // Let the native overlay perform the single smooth 520ms GPU dissolve
           setSplashPhase('gone');
         } else {
           setSplashPhase('fading');
@@ -82,7 +118,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.cancelAnimationFrame(raf2);
       if (fadeTimer) window.clearTimeout(fadeTimer);
     };
-  }, [ready]);
+  }, [canHideSplash]);
 
   const showBottomTabs = PRIMARY_TABS.includes(pathname);
   const showFab = showBottomTabs || pathname === '/cuentas';
@@ -431,14 +467,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       )}
 
-      {/* Global Modals */}
-      <QuickEntryModal />
-      <AccountModal
-        open={accountModalOpen}
-        editingAccount={editingAccount}
-        onClose={closeAccountModal}
-      />
-      <BankScanModal />
+      {/* Global Modals (lazy-loaded & mounted only when opened) */}
+      {quickEntryOpen && <QuickEntryModal />}
+      {accountModalOpen && (
+        <AccountModal
+          open={accountModalOpen}
+          editingAccount={editingAccount}
+          onClose={closeAccountModal}
+        />
+      )}
+      {bankScanOpen && <BankScanModal />}
     </div>
   );
 }

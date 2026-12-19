@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -29,21 +30,30 @@ import { BankAvatar } from '@/components/BankLogo';
 import { BalanceSparkline, type BalancePoint } from '@/components/BalanceSparkline';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { CurrencyFlagBadge } from '@/components/CurrencyFlagBadge';
-import {
-  AddBalancePickerSheet,
-  ExtraBalanceDetailSheet,
-  formatExtraCoinAmount,
-  getExtraCoinUnitUsd,
-} from '@/components/ExtraBalancesSheets';
-import { SpotlightTour, type SpotlightStep } from '@/components/SpotlightTour';
+import type { SpotlightStep } from '@/components/SpotlightTour';
 import {
   DEFAULT_BALANCE_PILLS,
   DEFAULT_FALLBACK_CRYPTO_PRICES,
   formatCryptoAmount,
+  formatExtraCoinAmount,
   formatUsdMarketPrice,
   getBalancePillMeta,
+  getExtraCoinUnitUsd,
   isCryptoPill,
 } from '@/lib/crypto-catalog';
+
+const AddBalancePickerSheet = dynamic(
+  () => import('@/components/ExtraBalancesSheets').then((m) => m.AddBalancePickerSheet),
+  { ssr: false }
+);
+const ExtraBalanceDetailSheet = dynamic(
+  () => import('@/components/ExtraBalancesSheets').then((m) => m.ExtraBalanceDetailSheet),
+  { ssr: false }
+);
+const SpotlightTour = dynamic(
+  () => import('@/components/SpotlightTour').then((m) => m.SpotlightTour),
+  { ssr: false }
+);
 import {
   convertAccountsToUsdAtRate,
   convertAccountsToVes,
@@ -1336,26 +1346,31 @@ export default function InicioPage() {
         </div>
       )}
 
-      <AddBalancePickerSheet
-        open={addBalancePickerOpen}
-        onClose={() => setAddBalancePickerOpen(false)}
-      />
+      {addBalancePickerOpen && (
+        <AddBalancePickerSheet
+          open={addBalancePickerOpen}
+          onClose={() => setAddBalancePickerOpen(false)}
+        />
+      )}
 
-      <ExtraBalanceDetailSheet
-        coin={activeExtraCoin}
-        displayMode={activeExtraCoin ? extraDisplayMode[activeExtraCoin] || 'USD' : 'USD'}
-        onToggleMode={(mode) => {
-          if (!activeExtraCoin) return;
-          setExtraDisplayMode((prev) => ({ ...prev, [activeExtraCoin]: mode }));
-        }}
-        onClose={() => setActiveExtraCoin(null)}
-      />
+      {activeExtraCoin && (
+        <ExtraBalanceDetailSheet
+          coin={activeExtraCoin}
+          displayMode={extraDisplayMode[activeExtraCoin] || 'USD'}
+          onToggleMode={(mode) => {
+            setExtraDisplayMode((prev) => ({ ...prev, [activeExtraCoin]: mode }));
+          }}
+          onClose={() => setActiveExtraCoin(null)}
+        />
+      )}
 
-      <SpotlightTour
-        open={helpOpen}
-        onClose={() => setHelpOpen(false)}
-        steps={inicioTourSteps}
-      />
+      {helpOpen && (
+        <SpotlightTour
+          open={helpOpen}
+          onClose={() => setHelpOpen(false)}
+          steps={inicioTourSteps}
+        />
+      )}
     </div>
   );
 }

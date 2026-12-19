@@ -10,6 +10,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { usePathname } from 'next/navigation';
+import { Capacitor } from '@capacitor/core';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   computeAccountBalances,
@@ -21,21 +23,8 @@ import {
 } from '@/lib/db';
 import { closeActiveDialog, showToast } from '@/components/DialogHost';
 import { DEFAULT_FALLBACK_RATES, fetchLiveRatesClient } from '@/lib/rates';
-import {
-  checkForAppUpdate,
-  getInstalledAppVersion,
-  type UpdateCheckResult,
-} from '@/lib/app-updater';
-import {
-  checkIsCloudAdmin,
-  fetchActiveAdminNotifications,
-  fetchActiveAnnouncements,
-  getCurrentCloudUser,
-  onCloudAuthStateChange,
-  syncUserProfileHeartbeat,
-  type AdminAnnouncementRecord,
-  type CloudUser,
-} from '@/lib/cloud-service';
+import type { UpdateCheckResult } from '@/lib/app-updater';
+import type { AdminAnnouncementRecord, CloudUser } from '@/lib/cloud-service';
 import {
   configureNativeRatesSync,
   getNativeCachedRates,
@@ -46,6 +35,8 @@ const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const CRYPTO_REFRESH_MS = 10 * 60 * 1000;
 const ANNOUNCEMENTS_POLL_MS = 60 * 1000;
 const MAX_ADMIN_NOTIF_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const RESUME_COOLDOWN_MS = 15 * 1000;
+const SCHEDULED_POLL_MS = 60 * 1000;
 import type {
   Account,
   AppSettings,
@@ -84,6 +75,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 interface AppContextValue {
   ready: boolean;
+  coreReady: boolean;
   accounts: Account[];
   categories: Category[];
   transactions: Transaction[];
@@ -145,7 +137,10 @@ declare global {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const rawPathname = usePathname();
+  const isHomeRoute = !rawPathname || rawPathname === '/' || rawPathname === '/index.html';
   const [ready, setReady] = useState(false);
+  const [deferredReady, setDeferredReady] = useState(!isHomeRoute);
   const [ratesLoading, setRatesLoading] = useState(false);
   const [quickEntryOpen, setQuickEntryOpen] = useState(false);
   const [quickEntryPrefill, setQuickEntryPrefill] = useState<QuickEntryPrefill>({
@@ -156,6 +151,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [bankScanOpen, setBankScanOpen] = useState(false);
   const autoScanPromptedRef = useRef(false);
   const ratesFetchingRef = useRef(false);
+  const lastResumeCheckRef = useRef(0);
+  const announcementsFpRef = useRef('');
+  const scheduledCountRef = useRef(0);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
@@ -177,7 +175,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+      if (Capacitor.isNativePlatform()) {
+        // Inside Capacitor Android, WebView serves bundled assets straight from disk;
+        // unregister any old SW so it never intercepts/delays cold-start requests.
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => regs.forEach((r) => r.unregister()))
+          .catch(() => undefined);
+      } else {
+        navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+      }
     }
 
     const onBeforeInstall = (e: Event) => {
@@ -197,31 +204,82 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Core queries needed immediately by Inicio before the splash fades out
   const rawAccounts = useLiveQuery(() => db.accounts.orderBy('createdAt').toArray(), []);
   const rawCategories = useLiveQuery(() => db.categories.toArray(), []);
   const rawTransactions = useLiveQuery(
     () => db.transactions.orderBy('date').reverse().toArray(),
     []
   );
-  const rawBudgets = useLiveQuery(() => db.budgets.toArray(), []);
-  const rawBudgetPlans = useLiveQuery(() => db.budgetPlans.toArray(), []);
-  const rawTemplates = useLiveQuery(() => db.templates.orderBy('createdAt').reverse().toArray(), []);
-  const rawGoals = useLiveQuery(() => db.goals.orderBy('createdAt').toArray(), []);
-  const rawDebts = useLiveQuery(() => db.debts.orderBy('createdAt').reverse().toArray(), []);
-  const rawRecurring = useLiveQuery(() => db.recurring.orderBy('dayOfMonth').toArray(), []);
-  const rawScheduled = useLiveQuery(
-    () => db.scheduledTransactions.orderBy('scheduledDate').toArray(),
-    []
-  );
-  const rawShopping = useLiveQuery(() => db.shoppingItems.orderBy('createdAt').toArray(), []);
-  const rawCards = useLiveQuery(() => db.creditCards.orderBy('createdAt').toArray(), []);
   const rawCryptoHoldings = useLiveQuery(
     () => db.cryptoHoldings.orderBy('createdAt').reverse().toArray(),
     []
   );
   const rawSettings = useLiveQuery(() => db.settings.get('main'), []);
   const rawRates = useLiveQuery(() => db.ratesCache.get('latest'), []);
-  const rawRatesHistory = useLiveQuery(() => db.ratesHistory.orderBy('date').reverse().toArray(), []);
+
+  // Secondary queries deferred until after splash dissolve (or immediately on subpages/modals)
+  const rawBudgets = useLiveQuery(
+    () => (deferredReady ? db.budgets.toArray() : []),
+    [deferredReady]
+  );
+  const rawBudgetPlans = useLiveQuery(
+    () => (deferredReady ? db.budgetPlans.toArray() : []),
+    [deferredReady]
+  );
+  const rawTemplates = useLiveQuery(
+    () => (deferredReady ? db.templates.orderBy('createdAt').reverse().toArray() : []),
+    [deferredReady]
+  );
+  const rawGoals = useLiveQuery(
+    () => (deferredReady ? db.goals.orderBy('createdAt').toArray() : []),
+    [deferredReady]
+  );
+  const rawDebts = useLiveQuery(
+    () => (deferredReady ? db.debts.orderBy('createdAt').reverse().toArray() : []),
+    [deferredReady]
+  );
+  const rawRecurring = useLiveQuery(
+    () => (deferredReady ? db.recurring.orderBy('dayOfMonth').toArray() : []),
+    [deferredReady]
+  );
+  const rawScheduled = useLiveQuery(
+    () => (deferredReady ? db.scheduledTransactions.orderBy('scheduledDate').toArray() : []),
+    [deferredReady]
+  );
+  const rawShopping = useLiveQuery(
+    () => (deferredReady ? db.shoppingItems.orderBy('createdAt').toArray() : []),
+    [deferredReady]
+  );
+  const rawCards = useLiveQuery(
+    () => (deferredReady ? db.creditCards.orderBy('createdAt').toArray() : []),
+    [deferredReady]
+  );
+  const rawRatesHistory = useLiveQuery(
+    () => (deferredReady ? db.ratesHistory.orderBy('date').reverse().toArray() : []),
+    [deferredReady]
+  );
+
+  const coreReady =
+    ready &&
+    rawSettings !== undefined &&
+    rawAccounts !== undefined &&
+    rawTransactions !== undefined &&
+    rawRates !== undefined;
+
+  // Flip deferredReady right away if user leaves Inicio or opens a modal
+  useEffect(() => {
+    if (!deferredReady && (!isHomeRoute || quickEntryOpen || bankScanOpen)) {
+      setDeferredReady(true);
+    }
+  }, [deferredReady, isHomeRoute, quickEntryOpen, bankScanOpen]);
+
+  // Otherwise hydrate secondary tables right after the 520ms splash fade finishes
+  useEffect(() => {
+    if (!coreReady || deferredReady) return;
+    const t = window.setTimeout(() => setDeferredReady(true), 650);
+    return () => window.clearTimeout(t);
+  }, [coreReady, deferredReady]);
 
   const accounts = useMemo(
     () => (rawAccounts ?? []).filter((a) => !a.archived),
@@ -381,12 +439,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
-    configureNativeRatesSync(settings.notificationsEnabled ?? true);
-  }, [ready, settings.notificationsEnabled]);
+    scheduledCountRef.current = scheduledTransactions.length;
+  }, [scheduledTransactions.length]);
 
   useEffect(() => {
-    if (ready) {
+    if (!coreReady) return;
+    // Wait until after the 520ms splash fade before running background native sync
+    const t = window.setTimeout(() => {
+      configureNativeRatesSync(settings.notificationsEnabled ?? true);
+    }, 1150);
+    return () => window.clearTimeout(t);
+  }, [coreReady, settings.notificationsEnabled]);
+
+  useEffect(() => {
+    if (!coreReady) return;
+    // Wave 1 (+750ms): process due scheduled transactions once, then check every 60s
+    // ONLY when visible and there are actually scheduled rows.
+    const wave1Timer = window.setTimeout(() => {
+      runDueScheduled();
+    }, 750);
+
+    // Wave 2 (+1150ms): merge native cached rates & fetch live rates only if stale
+    const wave2Timer = window.setTimeout(() => {
       (async () => {
         await mergeNativeRatesIntoDb();
         const cached = await db.ratesCache.get('latest');
@@ -404,24 +478,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
           refreshRates();
         }
       })();
-      runDueScheduled();
-      const scheduledTimer = window.setInterval(() => {
+    }, 1150);
+
+    const scheduledTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && scheduledCountRef.current > 0) {
         runDueScheduled();
-      }, 15_000);
-      const ratesTimer = window.setInterval(() => {
-        if (document.visibilityState === 'visible') {
-          refreshRates();
-        }
-      }, CRYPTO_REFRESH_MS);
-      return () => {
-        window.clearInterval(scheduledTimer);
-        window.clearInterval(ratesTimer);
-      };
-    }
-  }, [ready, mergeNativeRatesIntoDb, refreshRates, runDueScheduled]);
+      }
+    }, SCHEDULED_POLL_MS);
+
+    const ratesTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshRates();
+      }
+    }, CRYPTO_REFRESH_MS);
+
+    return () => {
+      window.clearTimeout(wave1Timer);
+      window.clearTimeout(wave2Timer);
+      window.clearInterval(scheduledTimer);
+      window.clearInterval(ratesTimer);
+    };
+  }, [coreReady, mergeNativeRatesIntoDb, refreshRates, runDueScheduled]);
 
   useEffect(() => {
-    if (!ready || typeof document === 'undefined') return;
+    if (!coreReady || typeof document === 'undefined') return;
     const maybeRefreshRates = async () => {
       await mergeNativeRatesIntoDb();
       const cached = await db.ratesCache.get('latest');
@@ -441,10 +521,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
     const onVisibility = () => {
       if (document.visibilityState !== 'visible') return;
-      runDueScheduled();
-      maybeRefreshRates();
-    };
-    const onFocus = () => {
+      const now = Date.now();
+      if (now - lastResumeCheckRef.current < RESUME_COOLDOWN_MS) return;
+      lastResumeCheckRef.current = now;
       runDueScheduled();
       maybeRefreshRates();
     };
@@ -452,14 +531,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       maybeRefreshRates();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('focus', onFocus);
     window.addEventListener('online', onOnline);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onOnline);
     };
-  }, [ready, mergeNativeRatesIntoDb, refreshRates, runDueScheduled]);
+  }, [coreReady, mergeNativeRatesIntoDb, refreshRates, runDueScheduled]);
 
   const updateSettings = useCallback(async (patch: Partial<AppSettings>) => {
     const current = (await db.settings.get('main')) ?? DEFAULT_SETTINGS;
@@ -546,6 +623,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateCheckingRef.current = true;
     setUpdateChecking(true);
     try {
+      const { checkForAppUpdate } = await import('@/lib/app-updater');
       const result = await checkForAppUpdate();
       setUpdateInfo(result);
       return result;
@@ -561,15 +639,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!coreReady) return;
+    // Wave 4 (+3200ms): silent update check well after initial render & scroll
     const timer = window.setTimeout(() => {
       checkForUpdates(true);
-    }, 2500);
+    }, 3200);
     return () => window.clearTimeout(timer);
-  }, [ready, checkForUpdates]);
+  }, [coreReady, checkForUpdates]);
 
   useEffect(() => {
-    if (!ready || typeof document === 'undefined') return;
+    if (!coreReady || typeof document === 'undefined') return;
     const onVis = () => {
       if (document.visibilityState !== 'visible') return;
       const lastMs = updateInfo?.checkedAt ? Date.parse(updateInfo.checkedAt) : 0;
@@ -579,18 +658,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
-  }, [ready, updateInfo?.checkedAt, checkForUpdates]);
+  }, [coreReady, updateInfo?.checkedAt, checkForUpdates]);
 
   const refreshCloudSession = useCallback(async () => {
     try {
-      const user = await getCurrentCloudUser();
+      const [cloudMod, updaterMod] = await Promise.all([
+        import('@/lib/cloud-service'),
+        import('@/lib/app-updater'),
+      ]);
+      const user = await cloudMod.getCurrentCloudUser();
       setCloudUser(user);
       if (user) {
-        const installed = await getInstalledAppVersion();
+        const installed = await updaterMod.getInstalledAppVersion();
         const display = (rawSettings?.userName || 'Finance').trim();
         await Promise.all([
-          syncUserProfileHeartbeat(display, installed.versionName || '6.0'),
-          checkIsCloudAdmin().then(setIsCloudAdmin),
+          cloudMod.syncUserProfileHeartbeat(display, installed.versionName || '7.1'),
+          cloudMod.checkIsCloudAdmin().then(setIsCloudAdmin),
         ]);
       } else {
         setIsCloudAdmin(false);
@@ -602,11 +685,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshAnnouncements = useCallback(async () => {
     try {
+      const cloudMod = await import('@/lib/cloud-service');
       const [anns, notifs] = await Promise.all([
-        fetchActiveAnnouncements(),
-        fetchActiveAdminNotifications(),
+        cloudMod.fetchActiveAnnouncements(),
+        cloudMod.fetchActiveAdminNotifications(),
       ]);
-      setActiveAnnouncements(anns);
+      const fp = anns
+        .map((a) => `${a.id}:${a.title}:${a.message}:${a.kind}:${a.created_at}`)
+        .join('|');
+      if (fp !== announcementsFpRef.current) {
+        announcementsFpRef.current = fp;
+        setActiveAnnouncements(anns);
+      }
       const nowMs = Date.now();
       for (const n of [...notifs].reverse()) {
         const createdMs = n.created_at ? Date.parse(n.created_at) : 0;
@@ -624,29 +714,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
-    refreshCloudSession();
-    refreshAnnouncements();
+    if (!coreReady) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
 
-    const unsubscribe = onCloudAuthStateChange((user) => {
-      setCloudUser(user);
-      if (user) {
-        getInstalledAppVersion().then((installed) => {
-          syncUserProfileHeartbeat(
-            (rawSettings?.userName || 'Finance').trim(),
-            installed.versionName || '6.0'
-          );
-        });
-        checkIsCloudAdmin().then(setIsCloudAdmin);
-      } else {
-        setIsCloudAdmin(false);
-      }
-    });
-    return () => unsubscribe();
-  }, [ready, refreshCloudSession, refreshAnnouncements, rawSettings?.userName]);
+    // Wave 3 (+1850ms): lazy-load Supabase SDK & check session/announcements off boot path
+    const timer = window.setTimeout(() => {
+      refreshCloudSession();
+      refreshAnnouncements();
+
+      Promise.all([import('@/lib/cloud-service'), import('@/lib/app-updater')])
+        .then(([cloudMod, updaterMod]) => {
+          if (!active) return;
+          unsubscribe = cloudMod.onCloudAuthStateChange((user) => {
+            setCloudUser(user);
+            if (user) {
+              updaterMod.getInstalledAppVersion().then((installed) => {
+                cloudMod.syncUserProfileHeartbeat(
+                  (rawSettings?.userName || 'Finance').trim(),
+                  installed.versionName || '7.1'
+                );
+              });
+              cloudMod.checkIsCloudAdmin().then(setIsCloudAdmin);
+            } else {
+              setIsCloudAdmin(false);
+            }
+          });
+        })
+        .catch(() => undefined);
+    }, 1850);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      if (unsubscribe) unsubscribe();
+    };
+  }, [coreReady, refreshCloudSession, refreshAnnouncements, rawSettings?.userName]);
 
   useEffect(() => {
-    if (!ready || typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (!coreReady || typeof window === 'undefined' || typeof document === 'undefined') return;
     const onVis = () => {
       if (document.visibilityState === 'visible') {
         refreshAnnouncements();
@@ -667,7 +773,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', onOnline);
       window.clearInterval(interval);
     };
-  }, [ready, refreshAnnouncements]);
+  }, [coreReady, refreshAnnouncements]);
 
   const installPwa = useCallback(async () => {
     if (!installPrompt) return false;
@@ -683,6 +789,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppContextValue>(
     () => ({
       ready,
+      coreReady,
       accounts,
       categories,
       transactions,
@@ -728,6 +835,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }),
     [
       ready,
+      coreReady,
       accounts,
       categories,
       transactions,

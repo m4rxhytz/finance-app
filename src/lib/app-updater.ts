@@ -1,10 +1,9 @@
 'use client';
 
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '7.0';
+const FALLBACK_VERSION = '7.1';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -140,6 +139,26 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '7.1.0',
+    title: 'Finance v7.1',
+    publishedAt: '',
+    summary: 'Apertura mucho más fluida y rápida, eliminación definitiva de datos de demostración y reinicio limpio único conservando tu cuenta.',
+    items: [
+      {
+        title: 'Inicio más fluido y veloz',
+        text: 'Optimización de carga modular (los modales y herramientas se cargan solo al abrirlos), consultas escalonadas tras el desvanecimiento del logo y animación acelerada por GPU en Android.',
+      },
+      {
+        title: 'Sin datos de demostración',
+        text: 'Se eliminó permanentemente el modo de datos de prueba para evitar que se carguen movimientos, metas o tarjetas que no registraste.',
+      },
+      {
+        title: 'Reinicio limpio único',
+        text: 'Al actualizar a v7.1 se limpian una sola vez los registros financieros y widgets locales para empezar en cero, manteniendo intactos tu cuenta, perfil, PIN, preferencias y tasas.',
+      },
+    ],
+  },
   {
     version: '7.0.0',
     title: 'Finance v7.0',
@@ -511,7 +530,9 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
   const installed = await getInstalledAppVersion();
   const currentVersion = (installed.versionName || FALLBACK_VERSION).replace(/^v/i, '');
 
-  const cloudReleasePromise = fetchLatestCloudRelease().catch(() => null);
+  const cloudReleasePromise = import('@/lib/cloud-service')
+    .then((m) => m.fetchLatestCloudRelease())
+    .catch(() => null);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {

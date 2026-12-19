@@ -48,6 +48,7 @@ public class MainActivity extends BridgeActivity {
         if (overlay == null) return;
         if (logo != null) {
             logo.animate()
+                .withLayer()
                 .scaleX(0.92f)
                 .scaleY(0.92f)
                 .alpha(0f)
@@ -56,6 +57,7 @@ public class MainActivity extends BridgeActivity {
                 .start();
         }
         overlay.animate()
+            .withLayer()
             .alpha(0f)
             .setDuration(520L)
             .setInterpolator(new DecelerateInterpolator())
@@ -116,26 +118,37 @@ public class MainActivity extends BridgeActivity {
             }
         } catch (Exception ignored) {}
 
-        try {
-            RatesSyncHelper.schedulePeriodic(getApplicationContext());
-            RatesSyncHelper.syncFcmTopics(getApplicationContext());
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                SharedPreferences prefs = getSharedPreferences(RatesSyncHelper.PREFS_NAME, MODE_PRIVATE);
-                boolean asked = prefs.getBoolean(RatesSyncHelper.KEY_NOTIF_ASKED, false);
-                boolean granted = ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED;
-                if (!granted && !asked) {
-                    prefs.edit().putBoolean(RatesSyncHelper.KEY_NOTIF_ASKED, true).apply();
-                    ActivityCompat.requestPermissions(
-                        this,
-                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                        1001
-                    );
-                }
-            }
-        } catch (Exception ignored) {}
+        // Defer non-critical background scheduling & notification prompt so WebView
+        // gets full CPU priority during cold start and the 520ms splash fade.
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            new Thread(() -> {
+                try {
+                    RatesSyncHelper.schedulePeriodic(getApplicationContext());
+                } catch (Exception ignored) {}
+            }, "finance-init-bg").start();
+        }, 1400L);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                try {
+                    if (isFinishing() || isDestroyed()) return;
+                    SharedPreferences prefs = getSharedPreferences(RatesSyncHelper.PREFS_NAME, MODE_PRIVATE);
+                    boolean asked = prefs.getBoolean(RatesSyncHelper.KEY_NOTIF_ASKED, false);
+                    boolean granted = ContextCompat.checkSelfPermission(
+                        MainActivity.this,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED;
+                    if (!granted && !asked) {
+                        prefs.edit().putBoolean(RatesSyncHelper.KEY_NOTIF_ASKED, true).apply();
+                        ActivityCompat.requestPermissions(
+                            MainActivity.this,
+                            new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                            1001
+                        );
+                    }
+                } catch (Exception ignored) {}
+            }, 900L);
+        }
 
         try {
             if (getBridge() != null && getBridge().getWebView() != null) {
