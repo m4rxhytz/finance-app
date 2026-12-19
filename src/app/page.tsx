@@ -418,7 +418,7 @@ export default function InicioPage() {
             <img
               src="/logo-wordmark.png"
               alt="Finance"
-              className="h-8 w-auto rounded-[10px] shadow-sm object-contain"
+              className="h-6 w-auto rounded-[7px] shadow-sm object-contain"
             />
           </div>
 

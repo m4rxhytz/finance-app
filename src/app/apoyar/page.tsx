@@ -117,7 +117,7 @@ export default function ApoyarPage() {
           <img
             src="/logo-wordmark.png"
             alt="Finance"
-            className="h-9 w-auto rounded-[10px] shadow-sm object-contain"
+            className="h-7 w-auto rounded-[8px] shadow-sm object-contain"
           />
         </div>
         <h2 className="text-base font-extrabold text-slate-900 flex items-center justify-center gap-1.5">

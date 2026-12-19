@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '6.5';
+const FALLBACK_VERSION = '6.5.1';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -140,6 +140,18 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '6.5.1',
+    title: 'Finance v6.5.1',
+    publishedAt: '',
+    summary: 'Ajuste visual en Inicio para un encabezado más discreto.',
+    items: [
+      {
+        title: 'Ajuste visual en Inicio',
+        text: 'Se redujo el tamaño del logo superior para que se vea más discreto y equilibrado.',
+      },
+    ],
+  },
   {
     version: '6.5.0',
     title: 'Finance v6.5',
