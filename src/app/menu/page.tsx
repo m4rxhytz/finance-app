@@ -14,6 +14,7 @@ import {
   Database,
   Download,
   HandCoins,
+  Heart,
   RefreshCw,
   Repeat,
   Settings,
@@ -38,7 +39,6 @@ import {
   LOCAL_CHANGELOG_FALLBACK,
   openInstallPermissionSettings,
   parseReleaseNotes,
-  saveCachedUpdateToDownloads,
   type ReleaseBullet,
   type ReleaseChangelogEntry,
 } from '@/lib/app-updater';
@@ -83,7 +83,7 @@ export default function MenuPage() {
       } else if (ev.status === 'failed') {
         setUpdateError(
           ev.message ||
-            'No se pudo instalar automáticamente. Usa "Guardar APK en Descargas".'
+            'No se pudo completar la instalación automática. Intenta de nuevo.'
         );
         showToast('Error al instalar la actualización', 'error');
       }
@@ -163,24 +163,6 @@ export default function MenuPage() {
       }
     } catch (err) {
       setUpdateError(err instanceof Error ? err.message : 'Error al abrir el instalador.');
-    }
-  };
-
-  const handleSaveManualApk = async () => {
-    if (cachedApkName) {
-      try {
-        const res = await saveCachedUpdateToDownloads(cachedApkName);
-        if (res.saved) {
-          showToast(`Guardado en ${res.path}`, 'success', 4000);
-          return;
-        }
-      } catch {
-        // Fallback to opening direct browser download
-      }
-    }
-    if (updateInfo?.apkUrl) {
-      window.open(updateInfo.apkUrl, '_blank', 'noopener,noreferrer');
-      showToast('Descargando desde el navegador...', 'info');
     }
   };
 
@@ -397,6 +379,26 @@ export default function MenuPage() {
         </div>
         <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
       </button>
+
+      <Link
+        href="/apoyar"
+        className="w-full text-left rounded-[20px] border border-slate-200 hover:border-[var(--acc-border)] bg-white p-4 flex items-center justify-between gap-3 transition shadow-sm"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+            <Heart className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-slate-900 truncate">
+              Apoya al creador
+            </div>
+            <div className="text-xs text-slate-500 truncate mt-0.5">
+              Finance es 100% gratis · Meta Google Play ($25)
+            </div>
+          </div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+      </Link>
 
       {/* Gestión financiera */}
       <section className="space-y-4">
@@ -620,16 +622,6 @@ export default function MenuPage() {
                           : `Descargando ${formatBytesMb(downloadBytes)}...`
                         : 'Descargar e instalar ahora'}
                     </span>
-                  </button>
-                )}
-
-                {!downloading && (cachedApkName || updateError) && (
-                  <button
-                    type="button"
-                    onClick={handleSaveManualApk}
-                    className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold hover:bg-slate-200 transition"
-                  >
-                    Guardar APK en Descargas (Honor / instalación manual)
                   </button>
                 )}
               </div>

@@ -49,6 +49,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finance v6.5** | `v6.5.0` | Nuevo logo horizontal redondeado centrado en *Inicio*, sección *Apoya al creador* en *Menú* (con meta de publicación en Google Play de \$25 USD, espacios para métodos privados y botón de compartir) y ventana de actualizaciones más limpia. |
 | **Finance v6.4** | `v6.4.0` | Pantalla de carga con el logo oficial de Finance centrado al abrir la app, eliminando la pantalla en blanco inicial. |
 | **Finance v6.3** | `v6.3.0` | Logo monocromático oficial en todas las notificaciones (sin cuadrado blanco), avisos y novedades en tiempo real en *Inicio* y soporte mejorado para notificaciones de novedades en segundo plano. |
 | **Finance v6.2** | `v6.2.0` | Nuevo icono oficial de Finance (Android adaptable y redondo, pantalla de carga, web y encabezado de *Inicio*) y pantalla *Cuenta y Nube* mucho más clara con botón directo *Volver al inicio*, copia de seguridad opcional desplegable y errores traducidos al español. |

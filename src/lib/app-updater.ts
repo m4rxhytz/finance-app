@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '6.4';
+const FALLBACK_VERSION = '6.5';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -140,6 +140,26 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '6.5.0',
+    title: 'Finance v6.5',
+    publishedAt: '',
+    summary: 'Nuevo logo horizontal en Inicio, sección Apoya al creador y ventana de actualizaciones más limpia.',
+    items: [
+      {
+        title: 'Nuevo logo en Inicio',
+        text: 'Se integró el nuevo logo horizontal de Finance con esquinas redondeadas, centrado en el encabezado principal.',
+      },
+      {
+        title: 'Sección Apoya al creador',
+        text: 'Disponible en Menú debajo de Actualizaciones con la meta de publicación en Google Play ($25 USD), opciones privadas de apoyo voluntario y botón para compartir Finance.',
+      },
+      {
+        title: 'Actualizaciones más limpias',
+        text: 'Se simplificó la ventana de actualizaciones eliminando el botón inferior de guardado manual.',
+      },
+    ],
+  },
   {
     version: '6.4.0',
     title: 'Finance v6.4',

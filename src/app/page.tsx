@@ -393,7 +393,7 @@ export default function InicioPage() {
       {/* Top Hero Forest / Lime Glow */}
       <div className="hero-forest-glow px-4 pt-3 pb-4">
         {/* Header Bar: Avatar Left | Blank Center (No Logo) | Help & AI Assistant Right */}
-        <header className="flex items-center justify-between mb-6">
+        <header className="relative flex items-center justify-between mb-6">
           <Link
             href="/perfil-financiero"
             className="w-10 h-10 rounded-full p-[1.5px] bg-gradient-to-br from-zinc-400 via-zinc-500 to-zinc-800 dark:from-zinc-600 dark:via-zinc-400 dark:to-white flex items-center justify-center shrink-0"
@@ -413,16 +413,13 @@ export default function InicioPage() {
             </div>
           </Link>
 
-          <div className="inline-flex items-center gap-2">
+          <div className="absolute left-1/2 -translate-x-1/2 pointer-events-none select-none">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/icon-192.png"
+              src="/logo-wordmark.png"
               alt="Finance"
-              className="w-7 h-7 rounded-lg shadow-sm"
+              className="h-8 w-auto rounded-[10px] shadow-sm object-contain"
             />
-            <span className="text-[15px] font-extrabold tracking-tight text-slate-900">
-              Finance
-            </span>
           </div>
 
           <div className="flex items-center gap-2">
