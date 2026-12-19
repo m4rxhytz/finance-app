@@ -496,6 +496,24 @@ function AjustesContent() {
             </button>
           )}
 
+          {matches('cuenta nube cifrado respaldo supabase sesion admin') && (
+            <Link
+              href="/cuenta-nube"
+              className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-white/5 transition"
+            >
+              <div className="flex items-center gap-3.5">
+                <Cloud className="w-5 h-5 text-[var(--acc-text)]" />
+                <div>
+                  <div className="text-sm font-bold">Cuenta y Nube (Cifrado)</div>
+                  <div className="text-xs text-slate-500 dark:text-zinc-400">
+                    Respaldo AES-256 opcional y acceso admin
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </Link>
+          )}
+
           {matches('respaldos json csv backup demo') && (
             <button
               type="button"
@@ -552,7 +570,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finance v5.0 · Modo Local
+        Finance v6.0 · Nube Cifrada
       </div>
 
       {/* Focused Sub-Panel Modal */}

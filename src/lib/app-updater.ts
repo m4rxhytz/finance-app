@@ -1,9 +1,10 @@
 'use client';
 
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '5.0';
+const FALLBACK_VERSION = '6.0';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -139,6 +140,30 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '6.0.0',
+    title: 'Finance v6.0',
+    publishedAt: '',
+    summary: 'Base de datos segura con Supabase (RLS), panel de administrador y respaldo en la nube cifrado AES-256-GCM.',
+    items: [
+      {
+        title: 'Cuentas opcionales y seguras',
+        text: 'Puedes seguir usando Finance 100% local o crear tu cuenta opcional para sincronizar tu respaldo cifrado en la nube.',
+      },
+      {
+        title: 'Respaldo cifrado Zero-Knowledge (AES-256-GCM)',
+        text: 'Tu respaldo se cifra en tu teléfono con PBKDF2 (250.000 iteraciones) + AES-256-GCM antes de subirlo. Ni el servidor ni el administrador pueden ver tu dinero.',
+      },
+      {
+        title: 'Panel de Administrador validado en servidor',
+        text: 'Permite ver estadísticas globales (sin montos), publicar nuevas versiones controladas y enviar avisos que llegan dentro de la app y por notificación.',
+      },
+      {
+        title: 'Seguridad de nivel profesional',
+        text: 'Row Level Security (RLS) forzado en todas las tablas, esquema privado para permisos de administrador y cero llaves maestras dentro de la APK o GitHub.',
+      },
+    ],
+  },
   {
     version: '5.0.0',
     title: 'Finance v5.0',
@@ -328,16 +353,17 @@ export async function getInstalledAppVersion(): Promise<{
     try {
       return await AppUpdater.getInstalledVersion();
     } catch {
-      return { versionName: FALLBACK_VERSION, versionCode: 7 };
+      return { versionName: FALLBACK_VERSION, versionCode: 8 };
     }
   }
-  return { versionName: FALLBACK_VERSION, versionCode: 7 };
+  return { versionName: FALLBACK_VERSION, versionCode: 8 };
 }
 
 export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
   const installed = await getInstalledAppVersion();
   const currentVersion = (installed.versionName || FALLBACK_VERSION).replace(/^v/i, '');
 
+  const cloudReleasePromise = fetchLatestCloudRelease().catch(() => null);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
@@ -351,33 +377,58 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
         },
       }
     );
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    const list = (await res.json()) as GithubReleaseResponse[];
-    const stable = (Array.isArray(list) ? list : []).filter(
-      (r) => !r.draft && !r.prerelease
-    );
-    const data = stable[0] || list[0];
-    if (!data) {
-      throw new Error('No hay releases publicadas.');
+    const cloudRelease = await cloudReleasePromise;
+    let data: GithubReleaseResponse | undefined;
+    let stable: GithubReleaseResponse[] = [];
+    if (res.ok) {
+      const list = (await res.json()) as GithubReleaseResponse[];
+      stable = (Array.isArray(list) ? list : []).filter(
+        (r) => !r.draft && !r.prerelease
+      );
+      data = stable[0] || list[0];
     }
 
-    const rawTag = data.tag_name || currentVersion;
-    const latestVersion = rawTag.replace(/^v/i, '');
-    const assets = Array.isArray(data.assets) ? data.assets : [];
-    const apkAsset =
-      assets.find((a) => a.name && /^finance.*\.apk$/i.test(a.name)) ||
-      assets.find((a) => a.name && /\.apk$/i.test(a.name));
+    const ghTag = data?.tag_name || currentVersion;
+    const ghVersion = ghTag.replace(/^v/i, '');
+    const ghAssets = Array.isArray(data?.assets) ? data.assets : [];
+    const ghApkAsset =
+      ghAssets.find((a) => a.name && /^finance.*\.apk$/i.test(a.name)) ||
+      ghAssets.find((a) => a.name && /\.apk$/i.test(a.name));
+
+    let latestVersion = ghVersion;
+    let releaseTitle = data?.name || `Finance v${ghVersion}`;
+    let releaseNotes = (data?.body || '').trim();
+    let publishedAt = data?.published_at || '';
+    let apkUrl = ghApkAsset?.browser_download_url || '';
+    let apkName = ghApkAsset?.name || `Finance-v${ghVersion}.apk`;
+    let apkSizeBytes = ghApkAsset?.size || 0;
+
+    if (
+      cloudRelease &&
+      cloudRelease.apk_url?.startsWith('https://') &&
+      (!data || compareSemver(cloudRelease.version, ghVersion) >= 0)
+    ) {
+      latestVersion = cloudRelease.version.replace(/^v/i, '');
+      releaseTitle = cloudRelease.title || `Finance v${latestVersion}`;
+      releaseNotes = cloudRelease.notes || releaseNotes;
+      publishedAt = cloudRelease.published_at || publishedAt;
+      apkUrl = cloudRelease.apk_url;
+      apkName = cloudRelease.apk_name || `Finance-v${latestVersion}.apk`;
+      apkSizeBytes = cloudRelease.apk_size_bytes || apkSizeBytes;
+    }
+
+    if (!data && !cloudRelease) {
+      throw new Error('No se pudo consultar actualizaciones.');
+    }
 
     const hasUpdate = Boolean(
-      apkAsset?.browser_download_url && compareSemver(latestVersion, currentVersion) > 0
+      apkUrl && compareSemver(latestVersion, currentVersion) > 0
     );
 
     if (hasUpdate && Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
       AppUpdater.notifyUpdateAvailable({
         latestVersion,
-        releaseTitle: data.name || `Finance v${latestVersion}`,
+        releaseTitle,
       }).catch(() => undefined);
     }
 
@@ -393,17 +444,33 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
       };
     });
 
+    if (
+      cloudRelease &&
+      !parsedChangelog.some(
+        (c) => compareSemver(c.version, cloudRelease.version) === 0
+      )
+    ) {
+      const parsed = parseReleaseNotes(cloudRelease.notes || '');
+      parsedChangelog.unshift({
+        version: cloudRelease.version.replace(/^v/i, ''),
+        title: cloudRelease.title || `Finance v${cloudRelease.version}`,
+        publishedAt: cloudRelease.published_at || '',
+        summary: parsed.summary,
+        items: parsed.items,
+      });
+    }
+
     return {
       currentVersion,
       latestVersion,
       hasUpdate,
-      releaseTitle: data.name || `Finance v${latestVersion}`,
-      releaseNotes: (data.body || '').trim(),
-      publishedAt: data.published_at || '',
-      apkUrl: apkAsset?.browser_download_url || '',
-      apkName: apkAsset?.name || `Finance-v${latestVersion}.apk`,
-      apkSizeBytes: apkAsset?.size || 0,
-      releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases/latest`,
+      releaseTitle,
+      releaseNotes,
+      publishedAt,
+      apkUrl,
+      apkName,
+      apkSizeBytes,
+      releaseUrl: data?.html_url || `https://github.com/${GITHUB_REPO}/releases/latest`,
       checkedAt: new Date().toISOString(),
       changelog: parsedChangelog.length > 0 ? parsedChangelog : LOCAL_CHANGELOG_FALLBACK,
     };

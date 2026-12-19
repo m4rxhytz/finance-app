@@ -36,8 +36,10 @@ public final class RatesSyncHelper {
     public static final String CHANNEL_ID = "finance_rates_channel";
     public static final String UPDATE_CHANNEL_ID = "finance_updates_channel";
     public static final String KEY_LAST_NOTIFIED_UPDATE = "last_notified_update_version";
+    public static final String KEY_LAST_NOTIFIED_ANNOUNCEMENT = "last_notified_announcement_id";
     public static final int NOTIFICATION_ID = 3001;
     public static final int UPDATE_NOTIFICATION_ID = 3002;
+    public static final int ANNOUNCEMENT_NOTIFICATION_ID = 3003;
     public static final int JOB_ID = 3001;
     public static final int ALARM_REQUEST_CODE = 3001;
     public static final String KEY_LAST_BG_SYNC_MS = "last_bg_sync_ms";
@@ -108,6 +110,10 @@ public final class RatesSyncHelper {
         try {
             checkAndNotifyAppUpdate(appCtx);
         } catch (Exception ignored) {}
+
+        try {
+            checkAndNotifyAdminAnnouncement(appCtx);
+        } catch (Exception ignored) {}
     }
 
     public static void schedulePeriodic(Context ctx) {
@@ -161,7 +167,7 @@ public final class RatesSyncHelper {
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "FinanceApp/5.0");
+            conn.setRequestProperty("User-Agent", "FinanceApp/6.0");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }
@@ -514,8 +520,124 @@ public final class RatesSyncHelper {
         }
     }
 
+    private static String httpGetWithApiKey(String urlStr, String apiKey) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("apikey", apiKey);
+            conn.setRequestProperty("Authorization", "Bearer " + apiKey);
+            conn.setRequestProperty("User-Agent", "FinanceApp/6.0");
+            if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                return null;
+            }
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8)
+            )) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    sb.append(line);
+                }
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    public static boolean checkAndNotifyAdminAnnouncement(Context ctx) {
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            if (!areNotificationsEnabled(appCtx)) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(appCtx, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                    return false;
+                }
+            }
+            String baseUrl = BuildConfig.SUPABASE_URL;
+            String apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY;
+            if (baseUrl == null || baseUrl.isEmpty() || apiKey == null || apiKey.isEmpty()) {
+                return false;
+            }
+            String url = baseUrl
+                + "/rest/v1/admin_announcements?active=eq.true&order=created_at.desc&limit=1"
+                + "&select=id,title,message,kind,expires_at";
+            String json = httpGetWithApiKey(url, apiKey);
+            if (json == null || json.isEmpty()) return false;
+            JSONArray arr = new JSONArray(json);
+            if (arr.length() == 0) return false;
+            JSONObject obj = arr.optJSONObject(0);
+            if (obj == null) return false;
+
+            String id = obj.optString("id", "");
+            String title = obj.optString("title", "").trim();
+            String message = obj.optString("message", "").trim();
+            if (id.isEmpty() || title.isEmpty() || message.isEmpty()) return false;
+
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String lastId = prefs.getString(KEY_LAST_NOTIFIED_ANNOUNCEMENT, "");
+            if (id.equals(lastId)) return false;
+
+            ensureUpdateChannel(appCtx);
+            Intent openIntent = new Intent(appCtx, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                piFlags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getActivity(appCtx, 2, openIntent, piFlags);
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(appCtx, UPDATE_CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("Finance: " + title)
+                .setContentText(message)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(pi);
+
+            NotificationManagerCompat.from(appCtx).notify(ANNOUNCEMENT_NOTIFICATION_ID, builder.build());
+            prefs.edit().putString(KEY_LAST_NOTIFIED_ANNOUNCEMENT, id).apply();
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     public static boolean checkAndNotifyAppUpdate(Context ctx) {
         try {
+            String baseUrl = BuildConfig.SUPABASE_URL;
+            String apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY;
+            if (baseUrl != null && !baseUrl.isEmpty() && apiKey != null && !apiKey.isEmpty()) {
+                String supaUrl = baseUrl
+                    + "/rest/v1/app_releases?is_active=eq.true&order=published_at.desc&limit=1"
+                    + "&select=version,title,apk_url";
+                String supaJson = httpGetWithApiKey(supaUrl, apiKey);
+                if (supaJson != null && !supaJson.isEmpty()) {
+                    JSONArray arr = new JSONArray(supaJson);
+                    if (arr.length() > 0) {
+                        JSONObject rel = arr.optJSONObject(0);
+                        if (rel != null) {
+                            String v = rel.optString("version", "");
+                            String t = rel.optString("title", "");
+                            String u = rel.optString("apk_url", "");
+                            if (!v.isEmpty() && u.startsWith("https://")) {
+                                if (postUpdateNotificationIfNew(ctx, v, t)) {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             String json = httpGet(GITHUB_LATEST_RELEASE_URL);
             if (json == null || json.isEmpty()) return false;
             JSONObject obj = new JSONObject(json);

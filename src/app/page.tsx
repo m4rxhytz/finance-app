@@ -112,7 +112,21 @@ export default function InicioPage() {
     settings,
     updateSettings,
     openQuickEntry,
+    activeAnnouncements,
   } = useApp();
+
+  const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      setDismissedAnnouncementId(localStorage.getItem('finance_dismissed_ann_id'));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+  const visibleAnnouncement = useMemo(
+    () => activeAnnouncements.find((a) => a.id !== dismissedAnnouncementId) || null,
+    [activeAnnouncements, dismissedAnnouncementId]
+  );
 
   const [monthKey, setMonthKey] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
@@ -520,6 +534,37 @@ export default function InicioPage() {
 
       {/* Main Content */}
       <div className="px-4 space-y-5 pt-2">
+        {visibleAnnouncement && (
+          <div
+            className={`rounded-2xl border p-3.5 flex items-start justify-between gap-2.5 text-xs ${
+              visibleAnnouncement.kind === 'warning'
+                ? 'bg-amber-50 border-amber-200 text-amber-900'
+                : visibleAnnouncement.kind === 'update'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-white border-slate-200/80 text-slate-800 shadow-sm'
+            }`}
+          >
+            <div className="min-w-0">
+              <div className="font-extrabold">{visibleAnnouncement.title}</div>
+              <p className="opacity-85 mt-0.5 leading-snug">{visibleAnnouncement.message}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDismissedAnnouncementId(visibleAnnouncement.id);
+                try {
+                  localStorage.setItem('finance_dismissed_ann_id', visibleAnnouncement.id);
+                } catch {
+                  // ignore
+                }
+              }}
+              className="p-1 rounded-full opacity-60 hover:opacity-100 shrink-0"
+              aria-label="Cerrar aviso"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         {/* 4 Circular Quick Shortcuts */}
         <div className="grid grid-cols-4 gap-2">
           {shortcuts.map((id) => {

@@ -1,0 +1,518 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Cloud,
+  CloudDownload,
+  CloudUpload,
+  Lock,
+  LogOut,
+  Shield,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
+import { useApp } from '@/components/AppProvider';
+import { confirmDialog, showToast } from '@/components/DialogHost';
+import { getInstalledAppVersion } from '@/lib/app-updater';
+import {
+  deleteEncryptedCloudBackup,
+  getCloudBackupMeta,
+  isCloudConfigured,
+  restoreEncryptedCloudBackup,
+  signInCloud,
+  signOutCloud,
+  signUpCloud,
+  uploadEncryptedCloudBackup,
+  type CloudBackupMeta,
+} from '@/lib/cloud-service';
+
+export default function CuentaNubePage() {
+  const router = useRouter();
+  const { cloudUser, isCloudAdmin, settings, refreshCloudSession } = useApp();
+
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState(settings.userName || 'Finance');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMsg, setAuthMsg] = useState('');
+  const [authError, setAuthError] = useState('');
+
+  const [backupMeta, setBackupMeta] = useState<CloudBackupMeta>({ exists: false });
+  const [uploadPass, setUploadPass] = useState('');
+  const [uploadPassConfirm, setUploadPassConfirm] = useState('');
+  const [restorePass, setRestorePass] = useState('');
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupMsg, setBackupMsg] = useState('');
+  const [backupError, setBackupError] = useState('');
+
+  const configured = isCloudConfigured();
+
+  useEffect(() => {
+    if (!cloudUser) {
+      setBackupMeta({ exists: false });
+      return;
+    }
+    getCloudBackupMeta()
+      .then(setBackupMeta)
+      .catch(() => setBackupMeta({ exists: false }));
+  }, [cloudUser]);
+
+  const handleAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthMsg('');
+    setAuthBusy(true);
+    try {
+      if (mode === 'login') {
+        await signInCloud(email, password);
+        await refreshCloudSession();
+        setPassword('');
+        showToast('Sesión iniciada correctamente', 'success');
+      } else {
+        const res = await signUpCloud(email, password, displayName);
+        setPassword('');
+        if (res.needsEmailConfirmation) {
+          setAuthMsg(
+            'Te enviamos un correo de confirmación. Ábrelo para activar tu cuenta y luego inicia sesión.'
+          );
+          showToast('Revisa tu correo para confirmar tu cuenta', 'info', 4500);
+        } else {
+          await refreshCloudSession();
+          showToast('Cuenta creada y conectada', 'success');
+        }
+      }
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'No se pudo completar la operación.'
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    const ok = await confirmDialog({
+      title: '¿Cerrar sesión?',
+      message: 'Tus datos financieros locales seguirán seguros en este teléfono.',
+      confirmText: 'Cerrar sesión',
+      cancelText: 'Cancelar',
+    });
+    if (!ok) return;
+    await signOutCloud();
+    await refreshCloudSession();
+    showToast('Sesión cerrada', 'info');
+  };
+
+  const handleUploadBackup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBackupError('');
+    setBackupMsg('');
+    if (uploadPass.length < 8) {
+      setBackupError('La clave de cifrado debe tener al menos 8 caracteres.');
+      return;
+    }
+    if (uploadPass !== uploadPassConfirm) {
+      setBackupError('Las claves de cifrado no coinciden.');
+      return;
+    }
+
+    setBackupBusy(true);
+    try {
+      const installed = await getInstalledAppVersion();
+      const res = await uploadEncryptedCloudBackup(
+        uploadPass,
+        installed.versionName || '6.0'
+      );
+      setBackupMeta({
+        exists: true,
+        updated_at: res.updatedAt,
+        app_version: installed.versionName || '6.0',
+        schema_version: 5,
+        size_bytes: res.sizeBytes,
+      });
+      setUploadPass('');
+      setUploadPassConfirm('');
+      setBackupMsg('Respaldo cifrado con AES-256-GCM y subido de forma segura.');
+      showToast('Respaldo cifrado guardado en la nube', 'success');
+    } catch (err) {
+      setBackupError(
+        err instanceof Error ? err.message : 'Error al subir respaldo cifrado.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleRestoreBackup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBackupError('');
+    setBackupMsg('');
+    if (restorePass.length < 8) {
+      setBackupError('Ingresa tu clave de respaldo (mínimo 8 caracteres).');
+      return;
+    }
+    const ok = await confirmDialog({
+      title: '¿Restaurar desde la nube?',
+      message:
+        'Los datos locales actuales se reemplazarán por los del respaldo cifrado en tu cuenta.',
+      confirmText: 'Restaurar',
+      cancelText: 'Cancelar',
+      tone: 'danger',
+    });
+    if (!ok) return;
+
+    setBackupBusy(true);
+    try {
+      const summary = await restoreEncryptedCloudBackup(restorePass);
+      setRestorePass('');
+      setBackupMsg(
+        `Restaurado: ${summary.accounts} cuentas, ${summary.categories} categorías y ${summary.transactions} movimientos.`
+      );
+      showToast('Respaldo restaurado correctamente', 'success');
+    } catch (err) {
+      setBackupError(
+        err instanceof Error ? err.message : 'No se pudo descifrar el respaldo.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleDeleteCloudBackup = async () => {
+    const ok = await confirmDialog({
+      title: '¿Eliminar respaldo de la nube?',
+      message:
+        'Se borrará solo la copia cifrada en Supabase. Tus datos en este teléfono no se tocarán.',
+      confirmText: 'Eliminar copia',
+      cancelText: 'Cancelar',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setBackupBusy(true);
+    try {
+      await deleteEncryptedCloudBackup();
+      setBackupMeta({ exists: false });
+      setBackupMsg('Copia cifrada eliminada de la nube.');
+      showToast('Respaldo en la nube eliminado', 'info');
+    } catch (err) {
+      setBackupError(
+        err instanceof Error ? err.message : 'No se pudo eliminar el respaldo.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const formattedBackupDate = backupMeta.updated_at
+    ? new Date(backupMeta.updated_at).toLocaleString('es-VE', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      })
+    : '';
+
+  return (
+    <div className="px-4 pt-3 pb-24 space-y-5">
+      <header className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-700"
+          aria-label="Volver"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+        <h1 className="text-lg font-extrabold text-slate-900">Cuenta y Nube</h1>
+        <div className="w-10" />
+      </header>
+
+      {/* Privacy Guarantee Card */}
+      <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 flex items-start gap-3">
+        <span className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+          <ShieldCheck className="w-5 h-5" />
+        </span>
+        <div className="space-y-1">
+          <div className="text-sm font-extrabold text-slate-900">
+            Privacidad Zero-Knowledge
+          </div>
+          <p className="text-xs text-slate-500 leading-relaxed">
+            Tus saldos y movimientos viven en tu teléfono. Si activas el respaldo en la nube,
+            se cifra localmente con <strong>AES-256-GCM</strong> antes de salir del dispositivo:
+            ni el servidor ni el administrador pueden ver tu dinero.
+          </p>
+        </div>
+      </div>
+
+      {!configured ? (
+        <div className="rounded-[24px] bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 leading-relaxed">
+          Esta compilación no tiene configuradas las variables de conexión en la nube
+          (modo 100% local activo).
+        </div>
+      ) : !cloudUser ? (
+        <div className="rounded-[24px] bg-white border border-slate-200/80 p-5 space-y-4">
+          <div className="rounded-full bg-slate-100 p-1 grid grid-cols-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setAuthError('');
+                setAuthMsg('');
+              }}
+              className={`py-2 rounded-full text-xs font-bold transition ${
+                mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              Iniciar sesión
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signup');
+                setAuthError('');
+                setAuthMsg('');
+              }}
+              className={`py-2 rounded-full text-xs font-bold transition ${
+                mode === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              Crear cuenta
+            </button>
+          </div>
+
+          <form onSubmit={handleAuth} className="space-y-3">
+            {mode === 'signup' && (
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                  Nombre o alias
+                </label>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Tu nombre"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-slate-400"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                Correo electrónico
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="tu@correo.com"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-slate-400"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                Contraseña (mínimo 8 caracteres)
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-slate-400"
+              />
+            </div>
+
+            {authError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700 font-medium">
+                {authError}
+              </div>
+            )}
+            {authMsg && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800 font-medium">
+                {authMsg}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authBusy}
+              className="w-full py-3 rounded-2xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold disabled:opacity-60"
+            >
+              {authBusy
+                ? 'Conectando...'
+                : mode === 'login'
+                ? 'Entrar'
+                : 'Crear cuenta opcional'}
+            </button>
+          </form>
+
+          <p className="text-[11px] text-center text-slate-400">
+            Es completamente opcional. Puedes seguir usando Finance sin cuenta.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {/* Active Session Card */}
+          <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                <Cloud className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-extrabold text-slate-900 truncate">
+                  {cloudUser.email}
+                </div>
+                <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>
+                    {cloudUser.emailConfirmed ? 'Correo verificado' : 'Pendiente de verificar'}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="p-2.5 rounded-xl bg-slate-100 text-slate-600 hover:text-rose-600 transition shrink-0"
+              aria-label="Cerrar sesión"
+              title="Cerrar sesión"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Server-verified Admin Entry */}
+          {isCloudAdmin && (
+            <Link
+              href="/admin"
+              className="w-full rounded-[24px] bg-[var(--acc-primary)] text-[var(--acc-on-primary)] p-4 flex items-center justify-between shadow-sm"
+            >
+              <div className="flex items-center gap-3">
+                <Shield className="w-5 h-5" />
+                <div>
+                  <div className="text-sm font-extrabold">Panel de Administrador</div>
+                  <div className="text-[11px] opacity-80">
+                    Métricas, versiones y avisos globales
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4" />
+            </Link>
+          )}
+
+          {/* Phase 2: Encrypted Cloud Backup */}
+          <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <Lock className="w-4 h-4 text-[var(--acc-text)]" />
+                  <span>Respaldo cifrado en la nube</span>
+                </h2>
+                <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                  {backupMeta.exists
+                    ? `Última copia: ${formattedBackupDate} · v${backupMeta.app_version || '6.0'} · ${(
+                        (backupMeta.size_bytes || 0) / 1024
+                      ).toFixed(1)} KB`
+                    : 'Aún no tienes una copia cifrada guardada.'}
+                </p>
+              </div>
+              {backupMeta.exists && (
+                <button
+                  type="button"
+                  disabled={backupBusy}
+                  onClick={handleDeleteCloudBackup}
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                  title="Eliminar copia de la nube"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {backupError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700 font-medium">
+                {backupError}
+              </div>
+            )}
+            {backupMsg && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800 font-medium">
+                {backupMsg}
+              </div>
+            )}
+
+            {/* Upload */}
+            <form
+              onSubmit={handleUploadBackup}
+              className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5"
+            >
+              <div className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                <CloudUpload className="w-3.5 h-3.5" />
+                <span>Subir respaldo cifrado</span>
+              </div>
+              <input
+                type="password"
+                value={uploadPass}
+                onChange={(e) => setUploadPass(e.target.value)}
+                placeholder="Clave de cifrado (mín. 8 caracteres)"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+              />
+              <input
+                type="password"
+                value={uploadPassConfirm}
+                onChange={(e) => setUploadPassConfirm(e.target.value)}
+                placeholder="Confirmar clave de cifrado"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+              />
+              <p className="text-[10px] text-amber-700 leading-snug">
+                Importante: si olvidas esta clave, nadie (ni el administrador) puede recuperar tu respaldo.
+              </p>
+              <button
+                type="submit"
+                disabled={backupBusy}
+                className="w-full py-2.5 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold disabled:opacity-60"
+              >
+                {backupBusy ? 'Procesando...' : 'Cifrar y subir respaldo'}
+              </button>
+            </form>
+
+            {/* Restore */}
+            <form
+              onSubmit={handleRestoreBackup}
+              className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5"
+            >
+              <div className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                <CloudDownload className="w-3.5 h-3.5" />
+                <span>Restaurar desde la nube</span>
+              </div>
+              <input
+                type="password"
+                value={restorePass}
+                onChange={(e) => setRestorePass(e.target.value)}
+                placeholder="Tu clave de cifrado"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+              />
+              <button
+                type="submit"
+                disabled={backupBusy || !backupMeta.exists}
+                className="w-full py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-bold disabled:opacity-45"
+              >
+                Descifrar y restaurar datos
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

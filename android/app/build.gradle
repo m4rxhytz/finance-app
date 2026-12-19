@@ -5,6 +5,19 @@ def keystorePropsFile = rootProject.file('keystore.properties')
 if (keystorePropsFile.exists()) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
 }
+def envLocalProps = new Properties()
+def envLocalFile = rootProject.file('../.env.local')
+if (envLocalFile.exists()) {
+    envLocalFile.eachLine { line ->
+        def trimmed = line.trim()
+        if (trimmed && !trimmed.startsWith('#') && trimmed.contains('=')) {
+            def idx = trimmed.indexOf('=')
+            envLocalProps.setProperty(trimmed.substring(0, idx).trim(), trimmed.substring(idx + 1).trim())
+        }
+    }
+}
+def sbUrl = (envLocalProps.getProperty('NEXT_PUBLIC_SUPABASE_URL') ?: System.getenv('NEXT_PUBLIC_SUPABASE_URL') ?: '').replace('"', '')
+def sbPubKey = (envLocalProps.getProperty('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY') ?: System.getenv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY') ?: '').replace('"', '')
 def releaseStorePath = keystoreProps.getProperty('storeFile') ?: System.getenv('FINANCE_STORE_FILE')
 def releaseStoreFile = releaseStorePath ? file(releaseStorePath) : null
 def hasReleaseKeystore = releaseStoreFile != null && releaseStoreFile.exists()
@@ -16,8 +29,10 @@ android {
         applicationId "com.financeve.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 7
-        versionName "5.0"
+        versionCode 8
+        versionName "6.0"
+        buildConfigField "String", "SUPABASE_URL", "\"${sbUrl}\""
+        buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", "\"${sbPubKey}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -52,6 +67,9 @@ android {
                 'DebugProbesKt.bin',
             ]
         }
+    }
+    buildFeatures {
+        buildConfig true
     }
     buildTypes {
         release {

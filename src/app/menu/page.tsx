@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Cloud,
   CreditCard,
   Database,
   Download,
@@ -16,6 +17,7 @@ import {
   RefreshCw,
   Repeat,
   Settings,
+  Shield,
   ShieldAlert,
   ShoppingCart,
   Sparkles,
@@ -51,6 +53,8 @@ export default function MenuPage() {
     updateInfo,
     updateChecking,
     checkForUpdates,
+    cloudUser,
+    isCloudAdmin,
   } = useApp();
 
   const [installedVersion, setInstalledVersion] = useState('2.0');
@@ -310,6 +314,48 @@ export default function MenuPage() {
       </div>
 
       {/* Actualizaciones automáticas (in-app) */}
+      <div className="space-y-2.5">
+        <Link
+          href="/cuenta-nube"
+          className="w-full rounded-[22px] bg-white border border-slate-200/80 p-3.5 flex items-center justify-between gap-3 hover:border-[var(--acc-border)] transition"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <Cloud className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-slate-900">Cuenta y Nube</div>
+              <div className="text-xs text-slate-500 truncate">
+                {cloudUser
+                  ? cloudUser.email
+                  : 'Opcional · Respaldo cifrado AES-256'}
+              </div>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+        </Link>
+
+        {isCloudAdmin && (
+          <Link
+            href="/admin"
+            className="w-full rounded-[22px] bg-[var(--acc-primary)] text-[var(--acc-on-primary)] p-3.5 flex items-center justify-between gap-3 shadow-sm"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+                <Shield className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-bold">Panel de Administrador</div>
+                <div className="text-xs opacity-80">
+                  Métricas, versiones y avisos
+                </div>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 shrink-0" />
+          </Link>
+        )}
+      </div>
+
       <button
         type="button"
         onClick={openUpdateSheet}

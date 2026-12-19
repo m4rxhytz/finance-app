@@ -21,7 +21,20 @@ import {
 } from '@/lib/db';
 import { closeActiveDialog, showToast } from '@/components/DialogHost';
 import { DEFAULT_FALLBACK_RATES, fetchLiveRatesClient } from '@/lib/rates';
-import { checkForAppUpdate, type UpdateCheckResult } from '@/lib/app-updater';
+import {
+  checkForAppUpdate,
+  getInstalledAppVersion,
+  type UpdateCheckResult,
+} from '@/lib/app-updater';
+import {
+  checkIsCloudAdmin,
+  fetchActiveAnnouncements,
+  getCurrentCloudUser,
+  onCloudAuthStateChange,
+  syncUserProfileHeartbeat,
+  type AdminAnnouncementRecord,
+  type CloudUser,
+} from '@/lib/cloud-service';
 import {
   configureNativeRatesSync,
   getNativeCachedRates,
@@ -104,6 +117,10 @@ interface AppContextValue {
   updateInfo: UpdateCheckResult | null;
   updateChecking: boolean;
   checkForUpdates: (silent?: boolean) => Promise<UpdateCheckResult | null>;
+  cloudUser: CloudUser | null;
+  isCloudAdmin: boolean;
+  activeAnnouncements: AdminAnnouncementRecord[];
+  refreshCloudSession: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -138,6 +155,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
   const updateCheckingRef = useRef(false);
+  const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
+  const [isCloudAdmin, setIsCloudAdmin] = useState(false);
+  const [activeAnnouncements, setActiveAnnouncements] = useState<AdminAnnouncementRecord[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -556,6 +576,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [ready, updateInfo?.checkedAt, checkForUpdates]);
 
+  const refreshCloudSession = useCallback(async () => {
+    try {
+      const user = await getCurrentCloudUser();
+      setCloudUser(user);
+      if (user) {
+        const installed = await getInstalledAppVersion();
+        const display = (rawSettings?.userName || 'Finance').trim();
+        await Promise.all([
+          syncUserProfileHeartbeat(display, installed.versionName || '6.0'),
+          checkIsCloudAdmin().then(setIsCloudAdmin),
+        ]);
+      } else {
+        setIsCloudAdmin(false);
+      }
+    } catch {
+      // Keep running offline
+    }
+  }, [rawSettings?.userName]);
+
+  useEffect(() => {
+    if (!ready) return;
+    refreshCloudSession();
+    fetchActiveAnnouncements()
+      .then(setActiveAnnouncements)
+      .catch(() => undefined);
+
+    const unsubscribe = onCloudAuthStateChange((user) => {
+      setCloudUser(user);
+      if (user) {
+        getInstalledAppVersion().then((installed) => {
+          syncUserProfileHeartbeat(
+            (rawSettings?.userName || 'Finance').trim(),
+            installed.versionName || '6.0'
+          );
+        });
+        checkIsCloudAdmin().then(setIsCloudAdmin);
+      } else {
+        setIsCloudAdmin(false);
+      }
+    });
+    return () => unsubscribe();
+  }, [ready, refreshCloudSession, rawSettings?.userName]);
+
   const installPwa = useCallback(async () => {
     if (!installPrompt) return false;
     await installPrompt.prompt();
@@ -606,6 +669,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateInfo,
     updateChecking,
     checkForUpdates,
+    cloudUser,
+    isCloudAdmin,
+    activeAnnouncements,
+    refreshCloudSession,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

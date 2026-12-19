@@ -25,6 +25,7 @@ Aplicación de finanzas personales multimoneda para Venezuela (**VES, USD, EUR y
 
 ```bash
 npm install
+# Opcional: copia .env.example a .env.local con tu URL y clave publishable de Supabase
 npm run dev
 ```
 
@@ -48,6 +49,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finance v6.0** | `v6.0.0` | Base de datos segura con **Supabase (RLS forzado)**, cuentas opcionales, panel de **Administrador** validado en servidor (métricas sin montos, versiones remotas y avisos globales) y **respaldo en la nube cifrado Zero-Knowledge (AES-256-GCM + PBKDF2)** sin exponer secretos en GitHub ni en la APK. |
 | **Finance v5.0** | `v5.0.0` | Balances extra en *Mis balances* (`+ Agregar`, dinero por cuenta/billetera y equivalente USD ↔ Bs), criptos cada 10 min sin notificación, instalador `PackageInstaller.Session` para Honor MagicOS (con respaldo en Descargas) y notificaciones de tasas y actualizaciones sin abrir la app (`AlarmManager` + `BootAndUpdateReceiver`). |
 | **Finance v4.5** | `v4.5.0` | Selector editable de monedas en *Mi balance* (Bs, USD, EUR, USDT y 10 criptomonedas populares con logos oficiales locales), cotizaciones en vivo con indicador *Subió / Bajó* y notificaciones de tasas mantenidas solo con USD, EUR y USDT. |
 | **Finance v4.1** | `v4.1.0` | Notificación nativa automática cuando hay una nueva actualización disponible (sin avisos repetidos para la misma versión). |
