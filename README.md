@@ -49,6 +49,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finance v7.5** | `v7.5.0` | Nueva opción *Reportar un error o sugerencia* en *Configuración* (sin compartir datos financieros), sección *Sobre mí* con acceso directo al repositorio en GitHub y actualización en tiempo real de *Apoya al creador*. |
 | **Finance v7.3** | `v7.3.0` | Validación estricta en *Presupuestos*: exige un monto real mayor a 0 en fuentes de ingreso antes de avanzar y bloquea asignar más egresos del saldo disponible tras apartar el ahorro (con contador disponible en vivo). |
 | **Finance v7.2** | `v7.2.0` | Guía interactiva paso a paso ahora también en *Presupuestos* (vista principal y planificador de 4 pasos) y animación del foco de ayuda completamente rediseñada con aceleración por GPU a 60/120 fps para un movimiento fluido y sin tirones. |
 | **Finance v7.1** | `v7.1.0` | Inicio mucho más fluido y rápido (carga modular bajo demanda, consultas escalonadas tras el desvanecimiento del logo y animación acelerada por GPU en Android), eliminación permanente de los datos de demostración y reinicio limpio único de los registros financieros locales conservando tu cuenta, perfil, PIN y preferencias. |

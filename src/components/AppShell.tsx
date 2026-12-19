@@ -46,6 +46,19 @@ function normalizePath(p: string): string {
   return p.endsWith('/') ? p.slice(0, -1) : p;
 }
 
+function isVersionLower(a: string, b: string): boolean {
+  const pa = a.replace(/^v/i, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/i, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const va = pa[i] ?? 0;
+    const vb = pb[i] ?? 0;
+    if (va < vb) return true;
+    if (va > vb) return false;
+  }
+  return false;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const rawPathname = usePathname();
   const router = useRouter();
@@ -61,7 +74,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     closeAccountModal,
     bankScanOpen,
     updateInfo,
+    remoteConfig,
+    refreshRemoteConfig,
+    isCloudAdmin,
   } = useApp();
+
+  const allowBypassGuard =
+    pathname === '/menu' || pathname === '/cuenta-nube' || pathname === '/admin';
+  const showMaintenanceGuard =
+    !isCloudAdmin && !allowBypassGuard && Boolean(remoteConfig?.maintenance_mode);
+  const showMinVersionGuard =
+    !isCloudAdmin &&
+    !allowBypassGuard &&
+    !showMaintenanceGuard &&
+    Boolean(
+      remoteConfig?.min_required_version &&
+        updateInfo?.currentVersion &&
+        isVersionLower(updateInfo.currentVersion, remoteConfig.min_required_version)
+    );
 
   const [fabMenuOpen, setFabMenuOpen] = useState(false);
   const [debtSubOpen, setDebtSubOpen] = useState(false);
@@ -477,6 +507,60 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
       )}
       {bankScanOpen && <BankScanModal />}
+
+      {showMaintenanceGuard && (
+        <div className="fixed inset-0 z-[95] bg-[#F5F5F7] flex items-center justify-center p-6">
+          <div className="w-full max-w-xs rounded-[28px] bg-white border border-slate-200 p-6 text-center space-y-4 shadow-xl">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-wordmark.png"
+              alt="Finance"
+              className="h-7 w-auto mx-auto rounded-[8px]"
+            />
+            <h2 className="text-base font-extrabold text-slate-900">
+              En mantenimiento
+            </h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {remoteConfig?.maintenance_message ||
+                'Finance está en mantenimiento temporal. Vuelve en unos minutos.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => refreshRemoteConfig()}
+              className="w-full py-2.5 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold"
+            >
+              Reintentar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showMinVersionGuard && (
+        <div className="fixed inset-0 z-[95] bg-[#F5F5F7] flex items-center justify-center p-6">
+          <div className="w-full max-w-xs rounded-[28px] bg-white border border-slate-200 p-6 text-center space-y-4 shadow-xl">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-wordmark.png"
+              alt="Finance"
+              className="h-7 w-auto mx-auto rounded-[8px]"
+            />
+            <h2 className="text-base font-extrabold text-slate-900">
+              Actualización requerida
+            </h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Tu versión actual ({updateInfo?.currentVersion}) necesita actualizarse a la versión{' '}
+              <strong>{remoteConfig?.min_required_version}</strong> o superior para seguir usando
+              Finance con normalidad.
+            </p>
+            <Link
+              href="/menu"
+              className="block w-full py-2.5 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold"
+            >
+              Ir a Actualizaciones
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

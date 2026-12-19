@@ -24,7 +24,11 @@ import {
 import { closeActiveDialog, showToast } from '@/components/DialogHost';
 import { DEFAULT_FALLBACK_RATES, fetchLiveRatesClient } from '@/lib/rates';
 import type { UpdateCheckResult } from '@/lib/app-updater';
-import type { AdminAnnouncementRecord, CloudUser } from '@/lib/cloud-service';
+import type {
+  AdminAnnouncementRecord,
+  CloudUser,
+  RemoteConfigRecord,
+} from '@/lib/cloud-service';
 import {
   configureNativeRatesSync,
   getNativeCachedRates,
@@ -116,7 +120,9 @@ interface AppContextValue {
   cloudUser: CloudUser | null;
   isCloudAdmin: boolean;
   activeAnnouncements: AdminAnnouncementRecord[];
+  remoteConfig: RemoteConfigRecord | null;
   refreshAnnouncements: () => Promise<void>;
+  refreshRemoteConfig: () => Promise<void>;
   refreshCloudSession: () => Promise<void>;
 }
 
@@ -161,6 +167,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
   const [isCloudAdmin, setIsCloudAdmin] = useState(false);
   const [activeAnnouncements, setActiveAnnouncements] = useState<AdminAnnouncementRecord[]>([]);
+  const [remoteConfig, setRemoteConfig] = useState<RemoteConfigRecord | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -683,22 +690,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [rawSettings?.userName]);
 
-  const refreshAnnouncements = useCallback(async () => {
+  const refreshRemoteConfig = useCallback(async () => {
     try {
       const cloudMod = await import('@/lib/cloud-service');
-      const [anns, notifs] = await Promise.all([
+      const cfg = await cloudMod.fetchPublicRemoteConfig();
+      if (cfg) setRemoteConfig(cfg);
+    } catch {
+      // Offline fallback kept
+    }
+  }, []);
+
+  const refreshAnnouncements = useCallback(async () => {
+    try {
+      const [cloudMod, updaterMod] = await Promise.all([
+        import('@/lib/cloud-service'),
+        import('@/lib/app-updater'),
+      ]);
+      const [anns, notifs, installed] = await Promise.all([
         cloudMod.fetchActiveAnnouncements(),
         cloudMod.fetchActiveAdminNotifications(),
+        updaterMod.getInstalledAppVersion(),
       ]);
-      const fp = anns
+      const curVer = (installed.versionName || '7.5').replace(/^v/i, '');
+      const matchesVersion = (maxVer?: string) => {
+        const cleanMax = (maxVer || '').trim().replace(/^v/i, '');
+        if (!cleanMax) return true;
+        return updaterMod.compareSemver(curVer, cleanMax) <= 0;
+      };
+      const filteredAnns = anns.filter((a) => matchesVersion(a.target_max_version));
+      const fp = filteredAnns
         .map((a) => `${a.id}:${a.title}:${a.message}:${a.kind}:${a.created_at}`)
         .join('|');
       if (fp !== announcementsFpRef.current) {
         announcementsFpRef.current = fp;
-        setActiveAnnouncements(anns);
+        setActiveAnnouncements(filteredAnns);
       }
       const nowMs = Date.now();
       for (const n of [...notifs].reverse()) {
+        if (!matchesVersion(n.target_max_version)) continue;
         const createdMs = n.created_at ? Date.parse(n.created_at) : 0;
         if (createdMs > 0 && nowMs - createdMs > MAX_ADMIN_NOTIF_AGE_MS) continue;
         await notifyAdminMessageNative({
@@ -718,10 +747,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let active = true;
     let unsubscribe: (() => void) | undefined;
 
-    // Wave 3 (+1850ms): lazy-load Supabase SDK & check session/announcements off boot path
+    // Wave 3 (+1850ms): lazy-load Supabase SDK & check session/announcements/remote config off boot path
     const timer = window.setTimeout(() => {
       refreshCloudSession();
       refreshAnnouncements();
+      refreshRemoteConfig();
 
       Promise.all([import('@/lib/cloud-service'), import('@/lib/app-updater')])
         .then(([cloudMod, updaterMod]) => {
@@ -830,7 +860,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       cloudUser,
       isCloudAdmin,
       activeAnnouncements,
+      remoteConfig,
       refreshAnnouncements,
+      refreshRemoteConfig,
       refreshCloudSession,
     }),
     [
@@ -876,7 +908,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       cloudUser,
       isCloudAdmin,
       activeAnnouncements,
+      remoteConfig,
       refreshAnnouncements,
+      refreshRemoteConfig,
       refreshCloudSession,
     ]
   );

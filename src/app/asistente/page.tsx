@@ -2,9 +2,15 @@
 
 import { useRouter } from 'next/navigation';
 import { Sparkles, X } from 'lucide-react';
+import { useApp } from '@/components/AppProvider';
 
 export default function AsistentePage() {
   const router = useRouter();
+  const { remoteConfig, isCloudAdmin } = useApp();
+  const betaEnabled = Boolean(
+    remoteConfig?.assistant_enabled &&
+      (!remoteConfig.assistant_admin_only || isCloudAdmin)
+  );
 
   return (
     <div className="min-h-screen bg-[#F5F5F7] flex flex-col">
@@ -29,15 +35,17 @@ export default function AsistentePage() {
         </div>
 
         <span className="inline-flex items-center px-3 py-1 rounded-full bg-[var(--acc-soft-bg)] text-[var(--acc-soft-text)] text-xs font-bold border border-[var(--acc-border)]">
-          Próximamente
+          {betaEnabled ? 'Beta habilitada' : 'Próximamente'}
         </span>
 
         <div className="space-y-2 max-w-xs">
           <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            Próximamente
+            {betaEnabled ? 'Asistente en pruebas' : 'Próximamente'}
           </h2>
           <p className="text-sm leading-relaxed text-slate-500">
-            Estamos preparando el asistente financiero para una próxima actualización.
+            {betaEnabled
+              ? 'El acceso beta está activo para tu cuenta. Las funciones inteligentes se irán habilitando gradualmente aquí.'
+              : 'Estamos preparando el asistente financiero para una próxima actualización.'}
           </p>
         </div>
       </main>

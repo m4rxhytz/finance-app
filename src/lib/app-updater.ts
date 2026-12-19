@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '7.3';
+const FALLBACK_VERSION = '7.5';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -139,6 +139,26 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '7.5.0',
+    title: 'Finance v7.5',
+    publishedAt: '',
+    summary: 'Nueva opción para reportar errores o sugerencias, sección Sobre mí con acceso a GitHub y mejoras en Apoya al creador.',
+    items: [
+      {
+        title: 'Reportar un error o sugerencia',
+        text: 'Ahora en Configuración (debajo de Apoya al creador) puedes enviar reportes de errores o sugerencias sin compartir nunca tus datos financieros.',
+      },
+      {
+        title: 'Sección Sobre mí y GitHub',
+        text: 'Conoce la historia de Finance y abre directamente su repositorio oficial en GitHub desde Configuración.',
+      },
+      {
+        title: 'Apoya al creador en vivo',
+        text: 'La meta y los métodos de apoyo ahora se actualizan en tiempo real y se mantienen disponibles incluso sin conexión.',
+      },
+    ],
+  },
   {
     version: '7.3.0',
     title: 'Finance v7.3',

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Check,
@@ -26,8 +26,45 @@ function MethodIcon({ id, kind }: { id: string; kind: 'copy' | 'link' }) {
 export default function ApoyarPage() {
   const router = useRouter();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [liveGoal, setLiveGoal] = useState(SUPPORT_CONFIG.goal);
+  const [liveMethods, setLiveMethods] = useState<SupportMethod[]>(SUPPORT_CONFIG.methods);
 
-  const { goal, methods, shareText, shareUrl } = SUPPORT_CONFIG;
+  useEffect(() => {
+    let active = true;
+    import('@/lib/cloud-service')
+      .then(async (m) => {
+        const cached = m.getCachedRemoteConfig();
+        if (active && cached) {
+          setLiveGoal({
+            title: cached.support_goal_title || SUPPORT_CONFIG.goal.title,
+            currentUsd: Number(cached.support_current_usd) || 0,
+            targetUsd: Math.max(1, Number(cached.support_target_usd) || 25),
+          });
+          if (Array.isArray(cached.support_methods) && cached.support_methods.length > 0) {
+            setLiveMethods(cached.support_methods);
+          }
+        }
+        const fresh = await m.fetchPublicRemoteConfig();
+        if (active && fresh) {
+          setLiveGoal({
+            title: fresh.support_goal_title || SUPPORT_CONFIG.goal.title,
+            currentUsd: Number(fresh.support_current_usd) || 0,
+            targetUsd: Math.max(1, Number(fresh.support_target_usd) || 25),
+          });
+          if (Array.isArray(fresh.support_methods) && fresh.support_methods.length > 0) {
+            setLiveMethods(fresh.support_methods);
+          }
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const goal = liveGoal;
+  const methods = liveMethods;
+  const { shareText, shareUrl } = SUPPORT_CONFIG;
   const pct = Math.min(
     100,
     Math.max(0, Math.round((goal.currentUsd / Math.max(1, goal.targetUsd)) * 100))

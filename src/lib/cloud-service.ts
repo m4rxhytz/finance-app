@@ -8,6 +8,7 @@ import {
 } from '@/lib/crypto-backup';
 import { exportBackupJson, importBackupJson } from '@/lib/db';
 import { getSupabaseClient, isCloudConfigured } from '@/lib/supabase';
+import type { SupportMethod } from '@/lib/support-config';
 
 export interface CloudUser {
   id: string;
@@ -36,6 +37,7 @@ export interface AdminAnnouncementRecord {
   active: boolean;
   created_at: string;
   expires_at: string | null;
+  target_max_version?: string;
 }
 
 export interface AdminNotificationRecord {
@@ -45,12 +47,24 @@ export interface AdminNotificationRecord {
   kind: 'general' | 'update' | 'alert';
   active: boolean;
   created_at: string;
+  target_max_version?: string;
 }
 
 export interface AdminDashboardStats {
   total_users: number;
+  active_last_24h?: number;
   active_last_7d: number;
+  active_last_30d?: number;
   total_encrypted_backups: number;
+  latest_release_version?: string;
+  outdated_users?: number;
+  pending_feedback_count?: number;
+  daily_signups?: Array<{ day: string; count: number }>;
+  last_rates_cron_run?: {
+    status: string;
+    started_at: string;
+    ended_at: string | null;
+  } | null;
   version_breakdown: Array<{ version: string; count: number }>;
   recent_users: Array<{
     display_name: string;
@@ -58,6 +72,212 @@ export interface AdminDashboardStats {
     platform: string;
     last_seen_at: string;
   }>;
+}
+
+export interface RemoteConfigRecord {
+  id: string;
+  support_goal_title: string;
+  support_current_usd: number;
+  support_target_usd: number;
+  support_methods: SupportMethod[];
+  assistant_enabled: boolean;
+  assistant_admin_only: boolean;
+  min_required_version: string;
+  maintenance_mode: boolean;
+  maintenance_message: string;
+  updated_at?: string;
+}
+
+export interface UserFeedbackRecord {
+  id: string;
+  kind: 'bug' | 'suggestion' | 'other';
+  title: string;
+  message: string;
+  contact: string;
+  app_version: string;
+  platform: string;
+  device_info: string;
+  status: 'pending' | 'in_progress' | 'resolved';
+  admin_note: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+const REMOTE_CONFIG_CACHE_KEY = 'finance_remote_config_cache';
+
+export function getCachedRemoteConfig(): RemoteConfigRecord | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(REMOTE_CONFIG_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as RemoteConfigRecord;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchPublicRemoteConfig(): Promise<RemoteConfigRecord | null> {
+  const sb = getSupabaseClient();
+  if (!sb) return getCachedRemoteConfig();
+  try {
+    const { data, error } = await sb
+      .from('app_remote_config')
+      .select(
+        'id, support_goal_title, support_current_usd, support_target_usd, support_methods, assistant_enabled, assistant_admin_only, min_required_version, maintenance_mode, maintenance_message, updated_at'
+      )
+      .eq('id', 'main')
+      .maybeSingle();
+    if (error || !data) return getCachedRemoteConfig();
+    const record: RemoteConfigRecord = {
+      id: data.id,
+      support_goal_title: data.support_goal_title || 'Publicación en Google Play',
+      support_current_usd: Number(data.support_current_usd) || 0,
+      support_target_usd: Number(data.support_target_usd) || 25,
+      support_methods: Array.isArray(data.support_methods)
+        ? (data.support_methods as SupportMethod[])
+        : [],
+      assistant_enabled: Boolean(data.assistant_enabled),
+      assistant_admin_only: Boolean(data.assistant_admin_only),
+      min_required_version: String(data.min_required_version || '').trim(),
+      maintenance_mode: Boolean(data.maintenance_mode),
+      maintenance_message: String(data.maintenance_message || '').trim(),
+      updated_at: data.updated_at,
+    };
+    try {
+      window.localStorage.setItem(REMOTE_CONFIG_CACHE_KEY, JSON.stringify(record));
+    } catch {
+      // ignore storage errors
+    }
+    return record;
+  } catch {
+    return getCachedRemoteConfig();
+  }
+}
+
+export async function updateRemoteConfigAdmin(
+  patch: Partial<RemoteConfigRecord>
+): Promise<RemoteConfigRecord> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  const { data: userData } = await sb.auth.getUser();
+  const payload: Record<string, unknown> = {
+    ...patch,
+    id: 'main',
+    updated_at: new Date().toISOString(),
+    updated_by: userData.user?.id ?? null,
+  };
+  const { data, error } = await sb
+    .from('app_remote_config')
+    .upsert(payload, { onConflict: 'id' })
+    .select(
+      'id, support_goal_title, support_current_usd, support_target_usd, support_methods, assistant_enabled, assistant_admin_only, min_required_version, maintenance_mode, maintenance_message, updated_at'
+    )
+    .single();
+  if (error) throw new Error(error.message);
+  const record = data as RemoteConfigRecord;
+  try {
+    window.localStorage.setItem(REMOTE_CONFIG_CACHE_KEY, JSON.stringify(record));
+  } catch {
+    // ignore
+  }
+  return record;
+}
+
+export async function submitUserFeedback(input: {
+  kind: 'bug' | 'suggestion' | 'other';
+  title: string;
+  message: string;
+  contact?: string;
+  appVersion?: string;
+}): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Servicio en la nube no disponible.');
+  const cleanTitle = input.title.trim();
+  const cleanMsg = input.message.trim();
+  if (cleanTitle.length < 2) throw new Error('Escribe un título breve (mínimo 2 caracteres).');
+  if (cleanMsg.length < 5) throw new Error('Describe un poco más el error o sugerencia.');
+  let userId: string | null = null;
+  try {
+    const { data } = await sb.auth.getUser();
+    userId = data.user?.id ?? null;
+  } catch {
+    userId = null;
+  }
+  const platform = Capacitor.isNativePlatform() ? Capacitor.getPlatform() : 'web';
+  const deviceInfo =
+    typeof navigator !== 'undefined' ? (navigator.userAgent || '').slice(0, 260) : '';
+  const { error } = await sb.from('user_feedback').insert({
+    kind: input.kind,
+    title: cleanTitle.slice(0, 120),
+    message: cleanMsg.slice(0, 2000),
+    contact: (input.contact || '').trim().slice(0, 120),
+    app_version: (input.appVersion || '').replace(/^v/i, '').slice(0, 40),
+    platform,
+    device_info: deviceInfo,
+    status: 'pending',
+    admin_note: '',
+    user_id: userId,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function listUserFeedbackAdmin(): Promise<UserFeedbackRecord[]> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  const { data, error } = await sb
+    .from('user_feedback')
+    .select(
+      'id, kind, title, message, contact, app_version, platform, device_info, status, admin_note, created_at, resolved_at'
+    )
+    .order('created_at', { ascending: false })
+    .limit(60);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as UserFeedbackRecord[];
+}
+
+export async function updateUserFeedbackAdmin(
+  id: string,
+  patch: { status?: 'pending' | 'in_progress' | 'resolved'; admin_note?: string }
+): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  const body: Record<string, unknown> = { ...patch };
+  if (patch.status === 'resolved') {
+    body.resolved_at = new Date().toISOString();
+  } else if (patch.status) {
+    body.resolved_at = null;
+  }
+  const { error } = await sb.from('user_feedback').update(body).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteUserFeedbackAdmin(id: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  const { error } = await sb.from('user_feedback').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function triggerRatesPushAdmin(): Promise<{ ok: boolean; triggered_at: string }> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  const { data, error } = await sb.rpc('admin_trigger_rates_push');
+  if (error) throw new Error(error.message);
+  return data as { ok: boolean; triggered_at: string };
+}
+
+export async function checkSupabaseHealthAdmin(): Promise<{ ok: boolean; latencyMs: number }> {
+  const sb = getSupabaseClient();
+  if (!sb) return { ok: false, latencyMs: 0 };
+  const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  try {
+    const { error } = await sb.from('app_remote_config').select('id').eq('id', 'main').maybeSingle();
+    const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    return { ok: !error, latencyMs: Math.max(1, Math.round(t1 - t0)) };
+  } catch {
+    return { ok: false, latencyMs: 0 };
+  }
 }
 
 export interface CloudBackupMeta {
@@ -223,10 +443,10 @@ export async function fetchActiveAnnouncements(): Promise<AdminAnnouncementRecor
   try {
     const { data, error } = await sb
       .from('admin_announcements')
-      .select('id, title, message, kind, active, created_at, expires_at')
+      .select('id, title, message, kind, active, created_at, expires_at, target_max_version')
       .eq('active', true)
       .order('created_at', { ascending: false })
-      .limit(5);
+      .limit(10);
     if (error || !Array.isArray(data)) return [];
     const nowMs = Date.now();
     return (data as AdminAnnouncementRecord[]).filter(
@@ -311,12 +531,33 @@ export async function toggleCloudReleaseActiveAdmin(
   if (error) throw new Error(error.message);
 }
 
+export async function updateCloudReleaseAdmin(
+  id: string,
+  patch: {
+    version?: string;
+    title?: string;
+    notes?: string;
+    apk_url?: string;
+    apk_name?: string;
+    is_mandatory?: boolean;
+    is_active?: boolean;
+  }
+): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  if (patch.apk_url && !patch.apk_url.trim().startsWith('https://')) {
+    throw new Error('La URL del APK debe comenzar por https://');
+  }
+  const { error } = await sb.from('app_releases').update(patch).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
 export async function listAllAnnouncementsAdmin(): Promise<AdminAnnouncementRecord[]> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Nube no configurada.');
   const { data, error } = await sb
     .from('admin_announcements')
-    .select('id, title, message, kind, active, created_at, expires_at')
+    .select('id, title, message, kind, active, created_at, expires_at, target_max_version')
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as AdminAnnouncementRecord[];
@@ -326,6 +567,8 @@ export async function createAnnouncementAdmin(input: {
   title: string;
   message: string;
   kind: 'info' | 'update' | 'warning';
+  expires_at?: string | null;
+  target_max_version?: string;
 }): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Nube no configurada.');
@@ -335,8 +578,26 @@ export async function createAnnouncementAdmin(input: {
     message: input.message.trim(),
     kind: input.kind,
     active: true,
+    expires_at: input.expires_at ?? null,
+    target_max_version: (input.target_max_version || '').trim().replace(/^v/i, ''),
     created_by: userData.user?.id ?? null,
   });
+  if (error) throw new Error(error.message);
+}
+
+export async function updateAnnouncementAdmin(
+  id: string,
+  patch: {
+    title?: string;
+    message?: string;
+    kind?: 'info' | 'update' | 'warning';
+    expires_at?: string | null;
+    target_max_version?: string;
+  }
+): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  const { error } = await sb.from('admin_announcements').update(patch).eq('id', id);
   if (error) throw new Error(error.message);
 }
 
@@ -367,10 +628,10 @@ export async function fetchActiveAdminNotifications(): Promise<AdminNotification
   try {
     const { data, error } = await sb
       .from('admin_notifications')
-      .select('id, title, body, kind, active, created_at')
+      .select('id, title, body, kind, active, created_at, target_max_version')
       .eq('active', true)
       .order('created_at', { ascending: false })
-      .limit(5);
+      .limit(10);
     if (error || !Array.isArray(data)) return [];
     return data as AdminNotificationRecord[];
   } catch {
@@ -383,7 +644,7 @@ export async function listAllAdminNotificationsAdmin(): Promise<AdminNotificatio
   if (!sb) return [];
   const { data, error } = await sb
     .from('admin_notifications')
-    .select('id, title, body, kind, active, created_at')
+    .select('id, title, body, kind, active, created_at, target_max_version')
     .order('created_at', { ascending: false })
     .limit(30);
   if (error) throw new Error(error.message);
@@ -394,6 +655,7 @@ export async function sendAdminNotificationAdmin(input: {
   title: string;
   body: string;
   kind?: 'general' | 'update' | 'alert';
+  target_max_version?: string;
 }): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Nube no configurada.');
@@ -404,6 +666,7 @@ export async function sendAdminNotificationAdmin(input: {
       title: input.title.trim(),
       body: input.body.trim(),
       kind: input.kind || 'general',
+      target_max_version: (input.target_max_version || '').trim().replace(/^v/i, ''),
       active: true,
       created_by: userData.user?.id ?? null,
     })
