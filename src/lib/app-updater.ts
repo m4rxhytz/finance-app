@@ -144,19 +144,19 @@ export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
     version: '6.3.0',
     title: 'Finance v6.3',
     publishedAt: '',
-    summary: 'Nuevo icono monocromático en notificaciones, avisos del admin en vivo y envío de notificaciones desde el Panel de Administrador.',
+    summary: 'Logo oficial corregido en notificaciones y avisos en tiempo real.',
     items: [
       {
-        title: 'Logo corregido en notificaciones',
-        text: 'Se reemplazó el cuadrado blanco por la silueta oficial de Finance en color blanco transparente con acento verde esmeralda en todas las notificaciones.',
+        title: 'Logo oficial en notificaciones',
+        text: 'Se corrigió el icono de las notificaciones para mostrar la silueta oficial de Finance con acento verde esmeralda en lugar de un cuadrado blanco.',
       },
       {
-        title: 'Avisos del admin actualizados en vivo',
-        text: 'Los avisos de Inicio ahora se refrescan al abrir la app, al volver de segundo plano, al recuperar conexión y cada 60 segundos, sin bloquear avisos nuevos al cerrar uno anterior.',
+        title: 'Avisos y novedades en tiempo real',
+        text: 'Los avisos importantes de Inicio ahora se actualizan al instante al abrir la app, al volver de segundo plano y al recuperar conexión, sin bloquear avisos nuevos.',
       },
       {
-        title: 'Notificaciones desde el Panel Admin',
-        text: 'Nueva pestaña Notif. en el Panel de Administrador para enviar notificaciones a todos los usuarios (con botón para probar en tu teléfono), entregadas al instante en la app y cada ~15 minutos en segundo plano.',
+        title: 'Notificaciones de novedades',
+        text: 'Soporte mejorado para recibir avisos importantes y actualizaciones de Finance en segundo plano (manteniendo las tasas cada 6 horas únicamente con USD, EUR y USDT).',
       },
     ],
   },
@@ -196,23 +196,23 @@ export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
     version: '6.0.0',
     title: 'Finance v6.0',
     publishedAt: '',
-    summary: 'Base de datos segura con Supabase (RLS), panel de administrador y respaldo en la nube cifrado AES-256-GCM.',
+    summary: 'Cuentas opcionales seguras, respaldo en la nube cifrado AES-256-GCM y actualizaciones remotas.',
     items: [
       {
         title: 'Cuentas opcionales y seguras',
-        text: 'Puedes seguir usando Finance 100% local o crear tu cuenta opcional para sincronizar tu respaldo cifrado en la nube.',
+        text: 'Puedes seguir usando Finance 100% local o crear tu cuenta opcional en Menú > Cuenta y Nube.',
       },
       {
         title: 'Respaldo cifrado Zero-Knowledge (AES-256-GCM)',
-        text: 'Tu respaldo se cifra en tu teléfono con PBKDF2 (250.000 iteraciones) + AES-256-GCM antes de subirlo. Ni el servidor ni el administrador pueden ver tu dinero.',
+        text: 'Tu respaldo se cifra en tu teléfono con PBKDF2 (250.000 iteraciones) + AES-256-GCM antes de subirlo para máxima privacidad.',
       },
       {
-        title: 'Panel de Administrador validado en servidor',
-        text: 'Permite ver estadísticas globales (sin montos), publicar nuevas versiones controladas y enviar avisos que llegan dentro de la app y por notificación.',
+        title: 'Avisos y actualizaciones remotas',
+        text: 'Recepción automática de avisos importantes y nuevas versiones de la app.',
       },
       {
-        title: 'Seguridad de nivel profesional',
-        text: 'Row Level Security (RLS) forzado en todas las tablas, esquema privado para permisos de administrador y cero llaves maestras dentro de la APK o GitHub.',
+        title: 'Seguridad reforzada',
+        text: 'Aislamiento de datos por usuario con Row Level Security (RLS) forzado.',
       },
     ],
   },

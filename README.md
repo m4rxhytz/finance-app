@@ -49,10 +49,10 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
-| **Finance v6.3** | `v6.3.0` | Logo monocromático oficial en todas las notificaciones (sin cuadrado blanco), avisos del admin actualizados en vivo en *Inicio* y nueva pestaña *Notif.* en el Panel de Administrador para enviar notificaciones a todos los usuarios (incluida prueba local y revisión cada ~15 min en segundo plano). |
+| **Finance v6.3** | `v6.3.0` | Logo monocromático oficial en todas las notificaciones (sin cuadrado blanco), avisos y novedades en tiempo real en *Inicio* y soporte mejorado para notificaciones de novedades en segundo plano. |
 | **Finance v6.2** | `v6.2.0` | Nuevo icono oficial de Finance (Android adaptable y redondo, pantalla de carga, web y encabezado de *Inicio*) y pantalla *Cuenta y Nube* mucho más clara con botón directo *Volver al inicio*, copia de seguridad opcional desplegable y errores traducidos al español. |
 | **Finance v6.1** | `v6.1.0` | Botón del ojito para ver/ocultar contraseñas y claves de respaldo cifrado en *Cuenta y Nube* (sin mayúscula automática), mensajes claros en español y verificación de correo en GitHub Pages. |
-| **Finance v6.0** | `v6.0.0` | Base de datos segura con **Supabase (RLS forzado)**, cuentas opcionales, panel de **Administrador** validado en servidor (métricas sin montos, versiones remotas y avisos globales) y **respaldo en la nube cifrado Zero-Knowledge (AES-256-GCM + PBKDF2)** sin exponer secretos en GitHub ni en la APK. |
+| **Finance v6.0** | `v6.0.0` | Cuentas opcionales y seguras, **respaldo en la nube cifrado Zero-Knowledge (AES-256-GCM + PBKDF2)**, avisos y actualizaciones remotas y seguridad reforzada con **Row Level Security (RLS) forzado**. |
 | **Finance v5.0** | `v5.0.0` | Balances extra en *Mis balances* (`+ Agregar`, dinero por cuenta/billetera y equivalente USD ↔ Bs), criptos cada 10 min sin notificación, instalador `PackageInstaller.Session` para Honor MagicOS (con respaldo en Descargas) y notificaciones de tasas y actualizaciones sin abrir la app (`AlarmManager` + `BootAndUpdateReceiver`). |
 | **Finance v4.5** | `v4.5.0` | Selector editable de monedas en *Mi balance* (Bs, USD, EUR, USDT y 10 criptomonedas populares con logos oficiales locales), cotizaciones en vivo con indicador *Subió / Bajó* y notificaciones de tasas mantenidas solo con USD, EUR y USDT. |
 | **Finance v4.1** | `v4.1.0` | Notificación nativa automática cuando hay una nueva actualización disponible (sin avisos repetidos para la misma versión). |
