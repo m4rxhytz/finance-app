@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '7.2';
+const FALLBACK_VERSION = '7.3';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -139,6 +139,22 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '7.3.0',
+    title: 'Finance v7.3',
+    publishedAt: '',
+    summary: 'Validación estricta de ingresos y límite real del saldo disponible al asignar egresos en Presupuestos.',
+    items: [
+      {
+        title: 'Validación estricta en Presupuestos',
+        text: 'Ya no se puede avanzar en el paso de fuentes de ingreso sin colocar un monto real mayor a 0.',
+      },
+      {
+        title: 'Límite real al asignar egresos',
+        text: 'El planificador descuenta en vivo lo disponible y bloquea asignar más dinero del saldo libre tras apartar el ahorro.',
+      },
+    ],
+  },
   {
     version: '7.2.0',
     title: 'Finance v7.2',

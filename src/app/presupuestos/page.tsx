@@ -57,6 +57,7 @@ export default function PresupuestosPage() {
   const [savingsPct, setSavingsPct] = useState(20);
   const [savingsDirectInput, setSavingsDirectInput] = useState('0');
   const [catAllocations, setCatAllocations] = useState<Record<string, string>>({});
+  const [incomeError, setIncomeError] = useState(false);
   const [savingPlan, setSavingPlan] = useState(false);
 
   useEffect(() => {
@@ -147,6 +148,7 @@ export default function PresupuestosPage() {
       allocMap[b.categoryId] = String(Number(inUsd.toFixed(2)));
     }
     setCatAllocations(allocMap);
+    setIncomeError(false);
     setStep(1);
     setWizardOpen(true);
   };
@@ -178,7 +180,10 @@ export default function PresupuestosPage() {
     return Math.min(100, Math.round((computedSavingsUsd / expectedIncomeUsd) * 100));
   }, [savingsMode, savingsPct, expectedIncomeUsd, computedSavingsUsd]);
 
-  const availableForExpensesUsd = Math.max(0, expectedIncomeUsd - computedSavingsUsd);
+  const availableForExpensesUsd = Math.max(
+    0,
+    Number((expectedIncomeUsd - computedSavingsUsd).toFixed(2))
+  );
 
   const allocatedExpensesUsd = useMemo(() => {
     let sum = 0;
@@ -189,8 +194,84 @@ export default function PresupuestosPage() {
     return Number(sum.toFixed(2));
   }, [catAllocations]);
 
+  const remainingForExpensesUsd = Math.max(
+    0,
+    Number((availableForExpensesUsd - allocatedExpensesUsd).toFixed(2))
+  );
+  const isOverAllocated = allocatedExpensesUsd > availableForExpensesUsd + 0.001;
+
+  const handleCategoryAllocationChange = (catId: string, rawInput: string) => {
+    const trimmed = rawInput.trim();
+    if (trimmed === '') {
+      setCatAllocations((prev) => ({ ...prev, [catId]: '' }));
+      return;
+    }
+    const num = Number.parseFloat(trimmed.replace(',', '.'));
+    if (!Number.isFinite(num) || num < 0) return;
+
+    let otherAllocatedUsd = 0;
+    for (const [key, val] of Object.entries(catAllocations)) {
+      if (key === catId) continue;
+      const parsed = Number.parseFloat((val || '').replace(',', '.')) || 0;
+      if (parsed > 0) otherAllocatedUsd += parsed;
+    }
+    const maxForThisCat = Math.max(
+      0,
+      Number((availableForExpensesUsd - otherAllocatedUsd).toFixed(2))
+    );
+
+    if (num > maxForThisCat + 0.0001) {
+      if (maxForThisCat <= 0) {
+        showToast(
+          'Ya asignaste todo tu saldo disponible para egresos. Reduce otra categoría si deseas reasignar.',
+          'warning'
+        );
+        return;
+      }
+      setCatAllocations((prev) => ({ ...prev, [catId]: String(maxForThisCat) }));
+      showToast(
+        `Solo tienes ${formatCurrency(maxForThisCat, 'USD')} disponibles para esta categoría.`,
+        'warning'
+      );
+      return;
+    }
+
+    setCatAllocations((prev) => ({ ...prev, [catId]: rawInput }));
+  };
+
+  const handleNextStep = () => {
+    if (step === 2 && expectedIncomeUsd <= 0) {
+      setIncomeError(true);
+      showToast('Ingresa el monto de tus ingresos para continuar.', 'warning');
+      return;
+    }
+    if (step === 3 && isOverAllocated) {
+      showToast(
+        'Tus egresos asignados superan lo disponible. Ajusta los montos para continuar.',
+        'warning'
+      );
+      return;
+    }
+    setIncomeError(false);
+    setStep((s) => (s + 1) as 2 | 3 | 4);
+  };
+
   const handleConfirmPlan = async () => {
     if (!monthKey) return;
+    if (expectedIncomeUsd <= 0) {
+      setIncomeError(true);
+      setStep(2);
+      showToast('Ingresa el monto de tus ingresos para continuar.', 'warning');
+      return;
+    }
+    if (isOverAllocated) {
+      setStep(3);
+      showToast(
+        'Tus egresos asignados superan lo disponible. Ajusta los montos para continuar.',
+        'warning'
+      );
+      return;
+    }
     setSavingPlan(true);
     try {
       const nowIso = new Date().toISOString();
@@ -889,13 +970,23 @@ export default function PresupuestosPage() {
                       </div>
                       <input
                         type="number"
+                        min="0"
                         step="any"
                         placeholder={`Monto (${incomeInputCurrency})`}
                         value={val}
-                        onChange={(e) =>
-                          setSelectedSources((prev) => ({ ...prev, [src]: e.target.value }))
-                        }
-                        className="w-36 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] border border-slate-200 dark:border-white/10 text-right text-sm font-bold tabular-nums"
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          if (next !== '' && Number.parseFloat(next.replace(',', '.')) < 0) {
+                            return;
+                          }
+                          setIncomeError(false);
+                          setSelectedSources((prev) => ({ ...prev, [src]: next }));
+                        }}
+                        className={`w-36 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] border text-right text-sm font-bold tabular-nums ${
+                          incomeError && expectedIncomeUsd <= 0
+                            ? 'border-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-200'
+                            : 'border-slate-200 dark:border-white/10'
+                        }`}
                       />
                     </div>
                   ))}
@@ -909,6 +1000,11 @@ export default function PresupuestosPage() {
                     {formatCurrency(expectedIncomeUsd, 'USD')}
                   </span>
                 </div>
+                {incomeError && expectedIncomeUsd <= 0 && (
+                  <p className="text-xs font-semibold text-rose-500 px-1">
+                    Debes ingresar al menos un monto mayor a 0 para poder continuar.
+                  </p>
+                )}
                 </div>
               </>
             )}
@@ -974,9 +1070,27 @@ export default function PresupuestosPage() {
                   ) : (
                     <input
                       type="number"
+                      min="0"
                       step="any"
                       value={savingsDirectInput}
-                      onChange={(e) => setSavingsDirectInput(e.target.value)}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === '') {
+                          setSavingsDirectInput('');
+                          return;
+                        }
+                        const parsed = Number.parseFloat(raw.replace(',', '.'));
+                        if (!Number.isFinite(parsed) || parsed < 0) return;
+                        if (parsed > expectedIncomeUsd) {
+                          setSavingsDirectInput(String(expectedIncomeUsd));
+                          showToast(
+                            'El ahorro no puede superar tus ingresos esperados.',
+                            'warning'
+                          );
+                          return;
+                        }
+                        setSavingsDirectInput(raw);
+                      }}
                       placeholder="Monto de ahorro en USD"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#1D1D20] border border-slate-200 dark:border-white/10 text-sm font-bold tabular-nums"
                     />
@@ -992,18 +1106,40 @@ export default function PresupuestosPage() {
 
                 {/* Expense Category Allocations */}
                 <div data-tour="wizard-allocations" className="space-y-2">
-                  <div className="flex items-center justify-between px-1 text-xs">
+                  <div className="flex items-center justify-between gap-2 px-1 text-xs">
                     <span className="font-bold uppercase text-slate-400">
                       ASIGNAR A EGRESOS (USD)
                     </span>
-                    <span className="font-semibold tabular-nums">
-                      Disponible: {formatCurrency(availableForExpensesUsd, 'USD')}
+                    <span
+                      className={`font-semibold tabular-nums ${
+                        isOverAllocated
+                          ? 'text-rose-500'
+                          : remainingForExpensesUsd > 0
+                          ? 'text-emerald-600'
+                          : 'text-amber-600'
+                      }`}
+                    >
+                      Disponible: {formatCurrency(remainingForExpensesUsd, 'USD')}{' '}
+                      <span className="text-slate-400 font-normal">
+                        de {formatCurrency(availableForExpensesUsd, 'USD')}
+                      </span>
                     </span>
                   </div>
+
+                  {isOverAllocated && (
+                    <div className="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-600">
+                      Tus egresos asignados ({formatCurrency(allocatedExpensesUsd, 'USD')}) superan
+                      tu disponible ({formatCurrency(availableForExpensesUsd, 'USD')}). Reduce
+                      alguna categoría para continuar.
+                    </div>
+                  )}
 
                   <div className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
                     {parentExpenseCategories.map((cat) => {
                       const spent = spentByCategory.get(cat.id) ?? 0;
+                      const currentVal =
+                        Number.parseFloat((catAllocations[cat.id] || '').replace(',', '.')) || 0;
+                      const lockedEmpty = remainingForExpensesUsd <= 0 && currentVal <= 0;
                       return (
                         <div
                           key={cat.id}
@@ -1025,16 +1161,17 @@ export default function PresupuestosPage() {
                           </div>
                           <input
                             type="number"
+                            min="0"
                             step="any"
-                            placeholder="$ 0"
+                            disabled={lockedEmpty}
+                            placeholder={lockedEmpty ? 'Sin saldo' : '$ 0'}
                             value={catAllocations[cat.id] || ''}
                             onChange={(e) =>
-                              setCatAllocations((prev) => ({
-                                ...prev,
-                                [cat.id]: e.target.value,
-                              }))
+                              handleCategoryAllocationChange(cat.id, e.target.value)
                             }
-                            className="w-24 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] border border-slate-200 dark:border-white/10 text-right text-xs font-bold tabular-nums"
+                            className={`w-24 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] border border-slate-200 dark:border-white/10 text-right text-xs font-bold tabular-nums ${
+                              lockedEmpty ? 'opacity-50 cursor-not-allowed' : ''
+                            }`}
                           />
                         </div>
                       );
@@ -1140,8 +1277,12 @@ export default function PresupuestosPage() {
               <button
                 type="button"
                 data-tour="wizard-next"
-                onClick={() => setStep((s) => (s + 1) as 2 | 3 | 4)}
-                className="w-full py-3.5 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold"
+                onClick={handleNextStep}
+                className={`w-full py-3.5 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold transition-opacity ${
+                  (step === 2 && expectedIncomeUsd <= 0) || (step === 3 && isOverAllocated)
+                    ? 'opacity-60'
+                    : ''
+                }`}
               >
                 {step === 1
                   ? 'Seleccionar ingresos'
