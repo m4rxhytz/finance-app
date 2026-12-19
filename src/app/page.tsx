@@ -401,8 +401,17 @@ export default function InicioPage() {
             </div>
           </Link>
 
-          {/* Center intentionally blank until user provides custom logo */}
-          <div aria-hidden="true" />
+          <div className="inline-flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon-192.png"
+              alt="Finance"
+              className="w-7 h-7 rounded-lg shadow-sm"
+            />
+            <span className="text-[15px] font-extrabold tracking-tight text-slate-900">
+              Finance
+            </span>
+          </div>
 
           <div className="flex items-center gap-2">
             <button

@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '6.1';
+const FALLBACK_VERSION = '6.2';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -140,6 +140,22 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '6.2.0',
+    title: 'Finance v6.2',
+    publishedAt: '',
+    summary: 'Nuevo icono oficial de Finance y pantalla de Cuenta y Nube mucho más clara.',
+    items: [
+      {
+        title: 'Icono oficial de Finance',
+        text: 'Se integró el nuevo logo oficial en el icono de Android (adaptable y redondo), pantalla de carga y encabezado de Inicio.',
+      },
+      {
+        title: 'Cuenta y Nube más intuitiva',
+        text: 'Botón directo "Volver al inicio" al iniciar sesión, copia de seguridad opcional desplegable con textos más claros y mensajes de error traducidos al español.',
+      },
+    ],
+  },
   {
     version: '6.1.0',
     title: 'Finance v6.1',

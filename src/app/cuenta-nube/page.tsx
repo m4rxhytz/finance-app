@@ -12,6 +12,7 @@ import {
   CloudUpload,
   Eye,
   EyeOff,
+  Home,
   Lock,
   LogOut,
   Shield,
@@ -55,6 +56,7 @@ export default function CuentaNubePage() {
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
   const [backupError, setBackupError] = useState('');
+  const [backupPanel, setBackupPanel] = useState<'none' | 'upload' | 'restore'>('none');
 
   const configured = isCloudConfigured();
 
@@ -99,6 +101,20 @@ export default function CuentaNubePage() {
         setAuthError(
           'Correo o contraseña incorrectos. Revisa mayúsculas, minúsculas o espacios.'
         );
+      } else if (/email rate limit exceeded|over_email_send_rate_limit/i.test(rawMsg)) {
+        setAuthError(
+          'Se alcanzó temporalmente el límite de correos de verificación. Intenta de nuevo en unos minutos.'
+        );
+      } else if (/user already registered|already been registered/i.test(rawMsg)) {
+        setAuthError(
+          'Este correo ya está registrado. Cambia a "Iniciar sesión" para entrar.'
+        );
+      } else if (/email not confirmed/i.test(rawMsg)) {
+        setAuthError(
+          'Aún falta confirmar tu correo. Revisa tu bandeja de entrada o carpeta de Spam.'
+        );
+      } else if (/password should be at least/i.test(rawMsg)) {
+        setAuthError('La contraseña debe tener al menos 8 caracteres.');
       } else {
         setAuthError(rawMsg);
       }
@@ -149,7 +165,8 @@ export default function CuentaNubePage() {
       });
       setUploadPass('');
       setUploadPassConfirm('');
-      setBackupMsg('Respaldo cifrado con AES-256-GCM y subido de forma segura.');
+      setBackupPanel('none');
+      setBackupMsg('Copia cifrada guardada correctamente en la nube.');
       showToast('Respaldo cifrado guardado en la nube', 'success');
     } catch (err) {
       setBackupError(
@@ -182,6 +199,7 @@ export default function CuentaNubePage() {
     try {
       const summary = await restoreEncryptedCloudBackup(restorePass);
       setRestorePass('');
+      setBackupPanel('none');
       setBackupMsg(
         `Restaurado: ${summary.accounts} cuentas, ${summary.categories} categorías y ${summary.transactions} movimientos.`
       );
@@ -246,22 +264,23 @@ export default function CuentaNubePage() {
         <div className="w-10" />
       </header>
 
-      {/* Privacy Guarantee Card */}
-      <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 flex items-start gap-3">
-        <span className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-          <ShieldCheck className="w-5 h-5" />
-        </span>
-        <div className="space-y-1">
-          <div className="text-sm font-extrabold text-slate-900">
-            Privacidad Zero-Knowledge
+      {!cloudUser && (
+        <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 flex items-start gap-3">
+          <span className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5" />
+          </span>
+          <div className="space-y-1">
+            <div className="text-sm font-extrabold text-slate-900">
+              Privacidad Zero-Knowledge
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Tus saldos y movimientos viven en tu teléfono. Si activas el respaldo en la nube,
+              se cifra localmente con <strong>AES-256-GCM</strong> antes de salir del dispositivo:
+              ni el servidor ni el administrador pueden ver tu dinero.
+            </p>
           </div>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Tus saldos y movimientos viven en tu teléfono. Si activas el respaldo en la nube,
-            se cifra localmente con <strong>AES-256-GCM</strong> antes de salir del dispositivo:
-            ni el servidor ni el administrador pueden ver tu dinero.
-          </p>
         </div>
-      </div>
+      )}
 
       {!configured ? (
         <div className="rounded-[24px] bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 leading-relaxed">
@@ -395,32 +414,53 @@ export default function CuentaNubePage() {
       ) : (
         <div className="space-y-4">
           {/* Active Session Card */}
-          <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-10 h-10 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                <Cloud className="w-5 h-5" />
-              </span>
-              <div className="min-w-0">
-                <div className="text-sm font-extrabold text-slate-900 truncate">
-                  {cloudUser.email}
-                </div>
-                <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                  <CheckCircle2 className="w-3 h-3" />
-                  <span>
-                    {cloudUser.emailConfirmed ? 'Correo verificado' : 'Pendiente de verificar'}
-                  </span>
+          <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                  <Cloud className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold text-slate-900 truncate">
+                    {cloudUser.email}
+                  </div>
+                  <div
+                    className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                      cloudUser.emailConfirmed ? 'text-emerald-700' : 'text-amber-700'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3 h-3" />
+                    <span>
+                      {cloudUser.emailConfirmed
+                        ? '¡Listo! Correo verificado'
+                        : 'Pendiente de verificar correo'}
+                    </span>
+                  </div>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="p-2.5 rounded-xl bg-slate-100 text-slate-600 hover:text-rose-600 transition shrink-0"
+                aria-label="Cerrar sesión"
+                title="Cerrar sesión"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="p-2.5 rounded-xl bg-slate-100 text-slate-600 hover:text-rose-600 transition shrink-0"
-              aria-label="Cerrar sesión"
-              title="Cerrar sesión"
+
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Ya puedes usar Finance normalmente. Tus cuentas y movimientos se guardan en este
+              teléfono.
+            </p>
+
+            <Link
+              href="/"
+              className="w-full py-3 rounded-2xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold flex items-center justify-center gap-2"
             >
-              <LogOut className="w-4 h-4" />
-            </button>
+              <Home className="w-4 h-4" />
+              <span>Volver al inicio</span>
+            </Link>
           </div>
 
           {/* Server-verified Admin Entry */}
@@ -442,20 +482,24 @@ export default function CuentaNubePage() {
             </Link>
           )}
 
-          {/* Phase 2: Encrypted Cloud Backup */}
-          <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 space-y-4">
+          {/* Phase 2: Optional Encrypted Cloud Backup */}
+          <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 space-y-3.5">
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="space-y-1">
                 <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
                   <Lock className="w-4 h-4 text-[var(--acc-text)]" />
-                  <span>Respaldo cifrado en la nube</span>
+                  <span>Copia de seguridad en la nube (opcional)</span>
                 </h2>
-                <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Opcional: guarda una copia cifrada de tus datos por si cambias de teléfono o
+                  borras la app. Solo tú puedes abrirla con tu clave secreta.
+                </p>
+                <p className="text-[11px] font-medium text-slate-400 pt-0.5">
                   {backupMeta.exists
                     ? `Última copia: ${formattedBackupDate} · v${backupMeta.app_version || '6.0'} · ${(
                         (backupMeta.size_bytes || 0) / 1024
                       ).toFixed(1)} KB`
-                    : 'Aún no tienes una copia cifrada guardada.'}
+                    : 'Aún no has guardado una copia en la nube.'}
                 </p>
               </div>
               {backupMeta.exists && (
@@ -463,7 +507,7 @@ export default function CuentaNubePage() {
                   type="button"
                   disabled={backupBusy}
                   onClick={handleDeleteCloudBackup}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0"
                   title="Eliminar copia de la nube"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -482,116 +526,166 @@ export default function CuentaNubePage() {
               </div>
             )}
 
-            {/* Upload */}
-            <form
-              onSubmit={handleUploadBackup}
-              className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5"
-            >
-              <div className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setBackupError('');
+                  setBackupMsg('');
+                  setBackupPanel((p) => (p === 'upload' ? 'none' : 'upload'));
+                }}
+                className={`py-2.5 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 border transition ${
+                  backupPanel === 'upload'
+                    ? 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)] border-transparent'
+                    : 'bg-slate-50 text-slate-800 border-slate-200'
+                }`}
+              >
                 <CloudUpload className="w-3.5 h-3.5" />
-                <span>Subir respaldo cifrado</span>
-              </div>
-              <div className="relative">
-                <input
-                  type={showUploadPass ? 'text' : 'password'}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={uploadPass}
-                  onChange={(e) => setUploadPass(e.target.value)}
-                  placeholder="Clave de cifrado (mín. 8 caracteres)"
-                  className="w-full pl-3 pr-10 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowUploadPass((v) => !v)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 transition"
-                  aria-label={showUploadPass ? 'Ocultar clave' : 'Ver clave'}
-                >
-                  {showUploadPass ? (
-                    <EyeOff className="w-3.5 h-3.5" />
-                  ) : (
-                    <Eye className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
-              <div className="relative">
-                <input
-                  type={showUploadPass ? 'text' : 'password'}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={uploadPassConfirm}
-                  onChange={(e) => setUploadPassConfirm(e.target.value)}
-                  placeholder="Confirmar clave de cifrado"
-                  className="w-full pl-3 pr-10 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowUploadPass((v) => !v)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 transition"
-                  aria-label={showUploadPass ? 'Ocultar clave' : 'Ver clave'}
-                >
-                  {showUploadPass ? (
-                    <EyeOff className="w-3.5 h-3.5" />
-                  ) : (
-                    <Eye className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
-              <p className="text-[10px] text-amber-700 leading-snug">
-                Importante: si olvidas esta clave, nadie (ni el administrador) puede recuperar tu respaldo.
-              </p>
-              <button
-                type="submit"
-                disabled={backupBusy}
-                className="w-full py-2.5 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold disabled:opacity-60"
-              >
-                {backupBusy ? 'Procesando...' : 'Cifrar y subir respaldo'}
+                <span>Guardar copia</span>
               </button>
-            </form>
-
-            {/* Restore */}
-            <form
-              onSubmit={handleRestoreBackup}
-              className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5"
-            >
-              <div className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={!backupMeta.exists}
+                onClick={() => {
+                  setBackupError('');
+                  setBackupMsg('');
+                  setBackupPanel((p) => (p === 'restore' ? 'none' : 'restore'));
+                }}
+                className={`py-2.5 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 border transition disabled:opacity-45 ${
+                  backupPanel === 'restore'
+                    ? 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)] border-transparent'
+                    : 'bg-slate-50 text-slate-800 border-slate-200'
+                }`}
+              >
                 <CloudDownload className="w-3.5 h-3.5" />
-                <span>Restaurar desde la nube</span>
-              </div>
-              <div className="relative">
-                <input
-                  type={showRestorePass ? 'text' : 'password'}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={restorePass}
-                  onChange={(e) => setRestorePass(e.target.value)}
-                  placeholder="Tu clave de cifrado"
-                  className="w-full pl-3 pr-10 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowRestorePass((v) => !v)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 transition"
-                  aria-label={showRestorePass ? 'Ocultar clave' : 'Ver clave'}
-                >
-                  {showRestorePass ? (
-                    <EyeOff className="w-3.5 h-3.5" />
-                  ) : (
-                    <Eye className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
-              <button
-                type="submit"
-                disabled={backupBusy || !backupMeta.exists}
-                className="w-full py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-bold disabled:opacity-45"
-              >
-                Descifrar y restaurar datos
+                <span>Restaurar copia</span>
               </button>
-            </form>
+            </div>
+
+            {/* Collapsible Upload Form */}
+            {backupPanel === 'upload' && (
+              <form
+                onSubmit={handleUploadBackup}
+                className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5"
+              >
+                <div className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <CloudUpload className="w-3.5 h-3.5" />
+                  <span>Guardar copia cifrada</span>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showUploadPass ? 'text' : 'password'}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={uploadPass}
+                    onChange={(e) => setUploadPass(e.target.value)}
+                    placeholder="Clave de cifrado (mín. 8 caracteres)"
+                    className="w-full pl-3 pr-10 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowUploadPass((v) => !v)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 transition"
+                    aria-label={showUploadPass ? 'Ocultar clave' : 'Ver clave'}
+                  >
+                    {showUploadPass ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showUploadPass ? 'text' : 'password'}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={uploadPassConfirm}
+                    onChange={(e) => setUploadPassConfirm(e.target.value)}
+                    placeholder="Confirmar clave de cifrado"
+                    className="w-full pl-3 pr-10 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowUploadPass((v) => !v)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 transition"
+                    aria-label={showUploadPass ? 'Ocultar clave' : 'Ver clave'}
+                  >
+                    {showUploadPass ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+                <p className="text-[10px] text-amber-700 leading-snug">
+                  Inventa una clave secreta de al menos 8 caracteres. Si la olvidas, nadie puede
+                  recuperar la copia.
+                </p>
+                <button
+                  type="submit"
+                  disabled={backupBusy}
+                  className="w-full py-2.5 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold disabled:opacity-60"
+                >
+                  {backupBusy ? 'Procesando...' : 'Cifrar y guardar copia'}
+                </button>
+              </form>
+            )}
+
+            {/* Collapsible Restore Form */}
+            {backupPanel === 'restore' && (
+              <form
+                onSubmit={handleRestoreBackup}
+                className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5"
+              >
+                <div className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <CloudDownload className="w-3.5 h-3.5" />
+                  <span>Restaurar copia desde la nube</span>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showRestorePass ? 'text' : 'password'}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={restorePass}
+                    onChange={(e) => setRestorePass(e.target.value)}
+                    placeholder="Tu clave secreta de respaldo"
+                    className="w-full pl-3 pr-10 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowRestorePass((v) => !v)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 transition"
+                    aria-label={showRestorePass ? 'Ocultar clave' : 'Ver clave'}
+                  >
+                    {showRestorePass ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+                <button
+                  type="submit"
+                  disabled={backupBusy || !backupMeta.exists}
+                  className="w-full py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-bold disabled:opacity-45"
+                >
+                  {backupBusy ? 'Procesando...' : 'Descifrar y restaurar datos'}
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* Compact Privacy Note */}
+          <div className="rounded-2xl bg-slate-50 border border-slate-200/70 px-3.5 py-2.5 flex items-center gap-2.5 text-[11px] text-slate-500">
+            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span>
+              Cifrado local <strong>AES-256-GCM</strong> Zero-Knowledge: ni el servidor ni el
+              administrador pueden ver tus saldos.
+            </span>
           </div>
         </div>
       )}
