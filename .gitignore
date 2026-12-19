@@ -47,3 +47,7 @@ next-env.d.ts
 *.jks
 *.keystore
 keystore.properties
+
+# Firebase local configs & service accounts
+google-services.json
+*firebase-adminsdk*.json

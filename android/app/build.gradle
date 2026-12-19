@@ -29,8 +29,8 @@ android {
         applicationId "com.financeve.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 15
-        versionName "6.6"
+        versionCode 16
+        versionName "6.7"
         buildConfigField "String", "SUPABASE_URL", "\"${sbUrl}\""
         buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", "\"${sbPubKey}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -93,6 +93,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    implementation 'com.google.firebase:firebase-messaging:24.0.0'
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

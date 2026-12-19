@@ -118,6 +118,7 @@ public class MainActivity extends BridgeActivity {
 
         try {
             RatesSyncHelper.schedulePeriodic(getApplicationContext());
+            RatesSyncHelper.syncFcmTopics(getApplicationContext());
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 SharedPreferences prefs = getSharedPreferences(RatesSyncHelper.PREFS_NAME, MODE_PRIVATE);
                 boolean asked = prefs.getBoolean(RatesSyncHelper.KEY_NOTIF_ASKED, false);

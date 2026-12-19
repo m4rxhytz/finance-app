@@ -285,6 +285,17 @@ export async function publishCloudReleaseAdmin(input: {
     created_by: userData.user?.id ?? null,
   });
   if (error) throw new Error(error.message);
+  try {
+    await sb.functions.invoke('send-fcm-push', {
+      body: {
+        type: 'update',
+        version: input.version.trim().replace(/^v/i, ''),
+        title: input.title.trim(),
+      },
+    });
+  } catch {
+    // Non-critical if FCM secret is not yet configured
+  }
 }
 
 export async function toggleCloudReleaseActiveAdmin(
@@ -387,14 +398,30 @@ export async function sendAdminNotificationAdmin(input: {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Nube no configurada.');
   const { data: userData } = await sb.auth.getUser();
-  const { error } = await sb.from('admin_notifications').insert({
-    title: input.title.trim(),
-    body: input.body.trim(),
-    kind: input.kind || 'general',
-    active: true,
-    created_by: userData.user?.id ?? null,
-  });
+  const { data: inserted, error } = await sb
+    .from('admin_notifications')
+    .insert({
+      title: input.title.trim(),
+      body: input.body.trim(),
+      kind: input.kind || 'general',
+      active: true,
+      created_by: userData.user?.id ?? null,
+    })
+    .select('id')
+    .single();
   if (error) throw new Error(error.message);
+  try {
+    await sb.functions.invoke('send-fcm-push', {
+      body: {
+        type: 'admin',
+        id: inserted?.id || `admin-${Date.now()}`,
+        title: input.title.trim(),
+        body: input.body.trim(),
+      },
+    });
+  } catch {
+    // Non-critical if FCM secret is not yet configured
+  }
 }
 
 export async function toggleAdminNotificationActiveAdmin(

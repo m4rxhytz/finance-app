@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '6.6';
+const FALLBACK_VERSION = '6.7';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -140,6 +140,18 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '6.7.0',
+    title: 'Finance v6.7',
+    publishedAt: '',
+    summary: 'Notificaciones push instantáneas incluso con la app completamente cerrada.',
+    items: [
+      {
+        title: 'Notificaciones con la app cerrada',
+        text: 'Se integró Firebase Cloud Messaging (FCM) para que las tasas cada 6 horas, avisos importantes y nuevas actualizaciones lleguen al instante incluso si cerraste Finance de segundo plano.',
+      },
+    ],
+  },
   {
     version: '6.6.0',
     title: 'Finance v6.6',

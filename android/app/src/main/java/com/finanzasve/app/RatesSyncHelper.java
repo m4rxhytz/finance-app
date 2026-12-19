@@ -209,6 +209,66 @@ public final class RatesSyncHelper {
         } catch (Exception e) {
             android.util.Log.w("RatesSyncHelper", "Failed to schedule periodic sync", e);
         }
+        syncFcmTopics(appCtx);
+    }
+
+    public static void syncFcmTopics(Context ctx) {
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            boolean enabled = areNotificationsEnabled(appCtx);
+            com.google.firebase.messaging.FirebaseMessaging fm =
+                com.google.firebase.messaging.FirebaseMessaging.getInstance();
+            if (enabled) {
+                fm.subscribeToTopic("finance_all");
+                fm.subscribeToTopic("finance_rates");
+            } else {
+                fm.unsubscribeFromTopic("finance_all");
+                fm.unsubscribeFromTopic("finance_rates");
+            }
+        } catch (Exception ignored) {
+            // Safe fallback if Play Services unavailable
+        }
+    }
+
+    public static boolean postPushedRatesNotification(
+        Context ctx,
+        double bcvUsd,
+        double bcvEur,
+        double usdtBinance,
+        String updatedAt
+    ) {
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            RateSnapshot prev = getSavedSnapshot(appCtx);
+            RateSnapshot next = new RateSnapshot();
+            next.bcvUsd = bcvUsd > 0 ? bcvUsd : prev.bcvUsd;
+            next.bcvEur = bcvEur > 0 ? bcvEur : prev.bcvEur;
+            next.usdtBinance = usdtBinance > 0 ? usdtBinance : prev.usdtBinance;
+            next.usdtBybit = prev.usdtBybit > 0 ? prev.usdtBybit : next.usdtBinance;
+            next.paralelo = prev.paralelo > 0 ? prev.paralelo : next.usdtBinance;
+            next.brechaPct = (next.bcvUsd > 0 && next.usdtBinance > 0)
+                ? ((next.usdtBinance - next.bcvUsd) / next.bcvUsd) * 100.0
+                : prev.brechaPct;
+            next.updatedAt = (updatedAt != null && !updatedAt.trim().isEmpty())
+                ? updatedAt.trim()
+                : nowIsoUtc();
+            next.fetchedLive = true;
+
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit()
+                .putString("bcvUsd", String.valueOf(next.bcvUsd))
+                .putString("bcvEur", String.valueOf(next.bcvEur))
+                .putString("usdtBinance", String.valueOf(next.usdtBinance))
+                .putString("usdtBybit", String.valueOf(next.usdtBybit))
+                .putString("paralelo", String.valueOf(next.paralelo))
+                .putString("brechaPct", String.valueOf(next.brechaPct))
+                .putString("updatedAt", next.updatedAt)
+                .apply();
+
+            return postRateNotification(appCtx, next);
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     public static void setNotificationsEnabled(Context ctx, boolean enabled) {
@@ -217,6 +277,7 @@ public final class RatesSyncHelper {
             .edit()
             .putBoolean(KEY_NOTIF_ENABLED, enabled)
             .apply();
+        syncFcmTopics(ctx);
     }
 
     public static boolean areNotificationsEnabled(Context ctx) {
@@ -233,7 +294,7 @@ public final class RatesSyncHelper {
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "FinanceApp/6.6");
+            conn.setRequestProperty("User-Agent", "FinanceApp/6.7");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }
@@ -600,7 +661,7 @@ public final class RatesSyncHelper {
             if (!apiKey.startsWith("sb_publishable_")) {
                 conn.setRequestProperty("Authorization", "Bearer " + apiKey);
             }
-            conn.setRequestProperty("User-Agent", "FinanceApp/6.6");
+            conn.setRequestProperty("User-Agent", "FinanceApp/6.7");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }
