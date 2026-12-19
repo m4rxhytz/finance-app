@@ -3,26 +3,103 @@ package com.finanzasve.app;
 import android.Manifest;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private View splashOverlay;
+    private boolean splashHidden = false;
+
+    private class SplashJsBridge {
+        @JavascriptInterface
+        public void hide() {
+            runOnUiThread(MainActivity.this::hideSplashOverlay);
+        }
+    }
+
+    private void hideSplashOverlay() {
+        if (splashHidden) return;
+        splashHidden = true;
+        final View overlay = splashOverlay;
+        splashOverlay = null;
+        if (overlay == null) return;
+        overlay.animate()
+            .alpha(0f)
+            .setDuration(220L)
+            .withEndAction(() -> {
+                ViewGroup parent = (ViewGroup) overlay.getParent();
+                if (parent != null) {
+                    parent.removeView(overlay);
+                }
+            })
+            .start();
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        try {
+            SplashScreen.installSplashScreen(this);
+        } catch (Exception ignored) {}
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
         registerPlugin(FileExportPlugin.class);
         registerPlugin(AppScannerPlugin.class);
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(RatesNotifyPlugin.class);
         super.onCreate(savedInstanceState);
+
+        try {
+            ViewGroup content = findViewById(android.R.id.content);
+            if (content != null) {
+                FrameLayout overlay = new FrameLayout(this);
+                overlay.setBackgroundColor(Color.parseColor("#F5F5F7"));
+                overlay.setClickable(true);
+                overlay.setFocusable(true);
+
+                int iconPx = (int) TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP,
+                    104f,
+                    getResources().getDisplayMetrics()
+                );
+                ImageView logo = new ImageView(this);
+                logo.setImageResource(R.drawable.ic_splash_logo);
+                logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    iconPx,
+                    iconPx,
+                    Gravity.CENTER
+                );
+                overlay.addView(logo, lp);
+
+                content.addView(
+                    overlay,
+                    new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                );
+                splashOverlay = overlay;
+                new Handler(Looper.getMainLooper()).postDelayed(this::hideSplashOverlay, 2600L);
+            }
+        } catch (Exception ignored) {}
 
         try {
             RatesSyncHelper.schedulePeriodic(getApplicationContext());
@@ -47,6 +124,7 @@ public class MainActivity extends BridgeActivity {
         try {
             if (getBridge() != null && getBridge().getWebView() != null) {
                 WebView webView = getBridge().getWebView();
+                webView.addJavascriptInterface(new SplashJsBridge(), "FinanceSplash");
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     webView.setForceDarkAllowed(false);
                 }

@@ -22,7 +22,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { AccountModal } from '@/components/AccountModal';
 import { BankScanModal } from '@/components/BankScanModal';
@@ -52,8 +52,42 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [fabMenuOpen, setFabMenuOpen] = useState(false);
   const [debtSubOpen, setDebtSubOpen] = useState(false);
 
+  useEffect(() => {
+    if (!ready || typeof window === 'undefined') return;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        try {
+          (
+            window as unknown as { FinanceSplash?: { hide?: () => void } }
+          ).FinanceSplash?.hide?.();
+        } catch {
+          // Ignore on non-native environments
+        }
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [ready]);
+
   const showBottomTabs = PRIMARY_TABS.includes(pathname);
   const showFab = showBottomTabs || pathname === '/cuentas';
+
+  if (!ready) {
+    return (
+      <div className="fixed inset-0 z-50 bg-[#F5F5F7] flex items-center justify-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/icon-192.png"
+          alt="Finance"
+          className="w-24 h-24 rounded-[22px] shadow-sm"
+        />
+      </div>
+    );
+  }
 
   const closeFab = () => {
     setFabMenuOpen(false);
@@ -74,12 +108,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-slate-200 dark:border-white/5 bg-white dark:bg-[#111113] px-4 py-6">
         <div className="flex items-center gap-3 px-2 mb-6">
-          <div className="w-9 h-9 rounded-xl bg-[var(--acc-soft-bg)] dark:bg-[#141416] border border-[var(--acc-border)] flex items-center justify-center">
-            <Wallet className="w-5 h-5 text-[var(--acc-text)]" />
+          <div className="w-9 h-9 rounded-xl overflow-hidden shadow-sm shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon-192.png"
+              alt="Finance"
+              className="w-full h-full object-cover"
+            />
           </div>
           <div>
             <span className="font-bold text-sm text-slate-900 dark:text-white block">
-              Finanzas
+              Finance
             </span>
             <span className="text-[11px] text-[var(--acc-text)] font-medium">
               100% Gratis · Sin límites
@@ -133,13 +172,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             showBottomTabs ? 'pb-28' : 'pb-12'
           }`}
         >
-          {!ready ? (
-            <div className="flex items-center justify-center py-28">
-              <div className="w-10 h-10 rounded-full border-2 border-[var(--acc-border)] border-t-[var(--acc-primary)] animate-spin" />
-            </div>
-          ) : (
-            children
-          )}
+          {children}
         </main>
       </div>
 

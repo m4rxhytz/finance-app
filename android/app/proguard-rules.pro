@@ -3,6 +3,9 @@
 -keepclassmembers class * {
     @com.getcapacitor.annotation.PluginMethod <methods>;
 }
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 -keep class com.getcapacitor.** { *; }
 -keep class com.finanzasve.app.** { *; }
 -keep class org.apache.cordova.** { *; }

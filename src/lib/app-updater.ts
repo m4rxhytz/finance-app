@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '6.3';
+const FALLBACK_VERSION = '6.4';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -140,6 +140,18 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '6.4.0',
+    title: 'Finance v6.4',
+    publishedAt: '',
+    summary: 'Pantalla de carga con el logo oficial de Finance centrado al abrir la app.',
+    items: [
+      {
+        title: 'Pantalla de inicio con logo',
+        text: 'Al abrir Finance ahora se muestra el logo oficial centrado mientras carga la aplicación, eliminando la pantalla en blanco inicial.',
+      },
+    ],
+  },
   {
     version: '6.3.0',
     title: 'Finance v6.3',
