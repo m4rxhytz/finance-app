@@ -48,6 +48,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finance v5.0** | `v5.0.0` | Balances extra en *Mis balances* (`+ Agregar`, dinero por cuenta/billetera y equivalente USD ↔ Bs), criptos cada 10 min sin notificación, instalador `PackageInstaller.Session` para Honor MagicOS (con respaldo en Descargas) y notificaciones de tasas y actualizaciones sin abrir la app (`AlarmManager` + `BootAndUpdateReceiver`). |
 | **Finance v4.5** | `v4.5.0` | Selector editable de monedas en *Mi balance* (Bs, USD, EUR, USDT y 10 criptomonedas populares con logos oficiales locales), cotizaciones en vivo con indicador *Subió / Bajó* y notificaciones de tasas mantenidas solo con USD, EUR y USDT. |
 | **Finance v4.1** | `v4.1.0` | Notificación nativa automática cuando hay una nueva actualización disponible (sin avisos repetidos para la misma versión). |
 | **Finance v4.0** | `v4.0.0` | Instalación mucho más rápida en teléfonos (reemplaza `WorkManager` por `JobScheduler` nativo, elimina permisos/receivers innecesarios), detalle de novedades e historial en *Actualizaciones*, botón directo *Agregar ingreso / egreso* en cada pestaña y cuentas iniciales limpias (sin Banesco predeterminado). |

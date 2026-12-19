@@ -29,6 +29,12 @@ import { BankAvatar } from '@/components/BankLogo';
 import { BalanceSparkline, type BalancePoint } from '@/components/BalanceSparkline';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { CurrencyFlagBadge } from '@/components/CurrencyFlagBadge';
+import {
+  AddBalancePickerSheet,
+  ExtraBalanceDetailSheet,
+  formatExtraCoinAmount,
+  getExtraCoinUnitUsd,
+} from '@/components/ExtraBalancesSheets';
 import { HelpSheet } from '@/components/HelpSheet';
 import {
   DEFAULT_BALANCE_PILLS,
@@ -47,7 +53,13 @@ import {
 } from '@/lib/rates';
 import { getCurrentMonthKey } from '@/lib/db';
 import { shiftMonthKey } from '@/lib/date-utils';
-import type { BalanceRatePill, Currency, HomeWidgetId, ShortcutId } from '@/types/finance';
+import type {
+  BalanceRatePill,
+  Currency,
+  ExtraBalanceCoin,
+  HomeWidgetId,
+  ShortcutId,
+} from '@/types/finance';
 
 const SHORTCUT_META: Record<
   ShortcutId,
@@ -91,6 +103,7 @@ export default function InicioPage() {
     goals,
     recurring,
     creditCards,
+    cryptoHoldings,
     balances,
     rates,
     ratesHistory,
@@ -104,6 +117,9 @@ export default function InicioPage() {
   const [monthKey, setMonthKey] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
   const [detailSheetCurrency, setDetailSheetCurrency] = useState<'VES' | 'USD' | 'USDT' | null>(null);
+  const [addBalancePickerOpen, setAddBalancePickerOpen] = useState(false);
+  const [activeExtraCoin, setActiveExtraCoin] = useState<ExtraBalanceCoin | null>(null);
+  const [extraDisplayMode, setExtraDisplayMode] = useState<Record<string, 'USD' | 'VES'>>({});
 
   useEffect(() => {
     setMonthKey(getCurrentMonthKey());
@@ -129,6 +145,29 @@ export default function InicioPage() {
     return sums;
   }, [accounts, balances]);
 
+  const extraBalanceCards: ExtraBalanceCoin[] = useMemo(
+    () => settings.extraBalanceCards ?? [],
+    [settings.extraBalanceCards]
+  );
+
+  const extraCoinTotals = useMemo(() => {
+    const totals = new Map<ExtraBalanceCoin, number>();
+    for (const h of cryptoHoldings) {
+      totals.set(h.coin, (totals.get(h.coin) ?? 0) + (h.amount || 0));
+    }
+    return totals;
+  }, [cryptoHoldings]);
+
+  const extraHoldingsTotalUsd = useMemo(() => {
+    let sum = 0;
+    for (const [coin, qty] of extraCoinTotals.entries()) {
+      if (qty > 0) {
+        sum += qty * getExtraCoinUnitUsd(coin, rates);
+      }
+    }
+    return sum;
+  }, [extraCoinTotals, rates]);
+
   // Top hero "Mi balance" always displays in USD ($), calculated at the chosen rate pill
   const heroTotalUsd = useMemo(
     () =>
@@ -139,8 +178,8 @@ export default function InicioPage() {
         currencyTotals.EUR,
         ratePill,
         rates
-      ),
-    [currencyTotals, ratePill, rates]
+      ) + extraHoldingsTotalUsd,
+    [currencyTotals, ratePill, rates, extraHoldingsTotalUsd]
   );
 
   const prevMonthKey = useMemo(
@@ -276,8 +315,9 @@ export default function InicioPage() {
         currencyTotals.USDT,
         currencyTotals.EUR,
         rates
-      ),
-    [currencyTotals, rates]
+      ) +
+      extraHoldingsTotalUsd * (rates.bcvUsd > 0 ? rates.bcvUsd : 1),
+    [currencyTotals, rates, extraHoldingsTotalUsd]
   );
 
   const usdtEquivalentUsd = useMemo(
@@ -561,11 +601,21 @@ export default function InicioPage() {
           </Link>
         </div>
 
-        {/* Mis balances — Bolívares, Dólares & USDT */}
+        {/* Mis balances — Bolívares, Dólares, USDT & Extra Balances */}
         <section className="space-y-3">
-          <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Mis balances
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Mis balances
+            </h2>
+            <button
+              type="button"
+              onClick={() => setAddBalancePickerOpen(true)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-slate-200/80 shadow-sm text-xs font-bold text-slate-700 hover:border-[var(--acc-border)] transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Agregar</span>
+            </button>
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             {/* Bolívares */}
@@ -651,6 +701,72 @@ export default function InicioPage() {
                 <ChevronRight className="w-4 h-4 text-slate-400" />
               </div>
             </button>
+
+            {/* User-Added Extra Currency / Crypto Balances */}
+            {extraBalanceCards.map((coin) => {
+              const meta = getBalancePillMeta(coin);
+              const qty = extraCoinTotals.get(coin) ?? 0;
+              const unitUsd = getExtraCoinUnitUsd(coin, rates);
+              const valUsd = qty * unitUsd;
+              const valVes = valUsd * (rates.bcvUsd > 0 ? rates.bcvUsd : 1);
+              const mode = extraDisplayMode[coin] || 'USD';
+              return (
+                <div
+                  key={coin}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setActiveExtraCoin(coin)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setActiveExtraCoin(coin);
+                    }
+                  }}
+                  className="text-left rounded-[22px] bg-white border border-slate-200/70 shadow-sm p-4 flex flex-col justify-between gap-3 hover:border-[var(--acc-border)] transition min-h-[152px] cursor-pointer"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-1.5 mb-2.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CurrencyFlagBadge currency={coin} size="sm" />
+                        <span className="text-sm font-semibold text-slate-800 truncate">
+                          {meta.name}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExtraDisplayMode((prev) => ({
+                            ...prev,
+                            [coin]: mode === 'USD' ? 'VES' : 'USD',
+                          }));
+                        }}
+                        className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-600 shrink-0 hover:bg-slate-200 transition"
+                        title="Cambiar equivalente entre USD y Bs"
+                      >
+                        {mode === 'USD' ? 'USD' : 'Bs'}
+                      </button>
+                    </div>
+
+                    <div className="text-lg font-extrabold text-slate-900 tabular-nums truncate">
+                      {formatExtraCoinAmount(qty, coin, hide)}
+                    </div>
+
+                    <div className="mt-1 text-xs text-slate-400 tabular-nums truncate">
+                      ≈{' '}
+                      {mode === 'VES'
+                        ? formatCurrency(valVes, 'VES', { hide })
+                        : formatCurrency(valUsd, 'USD', { hide })}
+                    </div>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <span>Detalles</span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
 
@@ -999,6 +1115,21 @@ export default function InicioPage() {
           </div>
         </div>
       )}
+
+      <AddBalancePickerSheet
+        open={addBalancePickerOpen}
+        onClose={() => setAddBalancePickerOpen(false)}
+      />
+
+      <ExtraBalanceDetailSheet
+        coin={activeExtraCoin}
+        displayMode={activeExtraCoin ? extraDisplayMode[activeExtraCoin] || 'USD' : 'USD'}
+        onToggleMode={(mode) => {
+          if (!activeExtraCoin) return;
+          setExtraDisplayMode((prev) => ({ ...prev, [activeExtraCoin]: mode }));
+        }}
+        onClose={() => setActiveExtraCoin(null)}
+      />
 
       <HelpSheet
         open={helpOpen}

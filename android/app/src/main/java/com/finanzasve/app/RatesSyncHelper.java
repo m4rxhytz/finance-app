@@ -39,7 +39,10 @@ public final class RatesSyncHelper {
     public static final int NOTIFICATION_ID = 3001;
     public static final int UPDATE_NOTIFICATION_ID = 3002;
     public static final int JOB_ID = 3001;
+    public static final int ALARM_REQUEST_CODE = 3001;
+    public static final String KEY_LAST_BG_SYNC_MS = "last_bg_sync_ms";
     private static final long INTERVAL_MS = 6L * 60L * 60L * 1000L;
+    private static final long MIN_BG_GAP_MS = 30L * 60L * 1000L;
     private static final String GITHUB_LATEST_RELEASE_URL =
         "https://api.github.com/repos/m4rxhytz/finance-app/releases/latest";
 
@@ -56,9 +59,61 @@ public final class RatesSyncHelper {
 
     private RatesSyncHelper() {}
 
-    public static void schedulePeriodic(Context ctx) {
+    public static void scheduleNextAlarm(Context ctx) {
         try {
             Context appCtx = ctx.getApplicationContext();
+            android.app.AlarmManager am =
+                (android.app.AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent intent = new Intent(appCtx, RatesAlarmReceiver.class);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getBroadcast(appCtx, ALARM_REQUEST_CODE, intent, flags);
+            long triggerAt = System.currentTimeMillis() + INTERVAL_MS;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            } else {
+                am.set(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("RatesSyncHelper", "Failed to schedule alarm", e);
+        }
+    }
+
+    public static void runBackgroundSync(Context ctx, boolean respectDebounce) {
+        Context appCtx = ctx.getApplicationContext();
+        // Always re-arm the 6-hour AlarmManager chain so it never stops
+        scheduleNextAlarm(appCtx);
+
+        SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        if (respectDebounce) {
+            long lastMs = prefs.getLong(KEY_LAST_BG_SYNC_MS, 0L);
+            if (lastMs > 0L && (now - lastMs) < MIN_BG_GAP_MS) {
+                return;
+            }
+        }
+        prefs.edit().putLong(KEY_LAST_BG_SYNC_MS, now).apply();
+
+        try {
+            RateSnapshot snap = fetchAndSaveRates(appCtx);
+            if (snap.fetchedLive && areNotificationsEnabled(appCtx)) {
+                // Strictly EUR, USD, USDT only — never cryptocurrencies
+                postRateNotification(appCtx, snap);
+            }
+        } catch (Exception ignored) {}
+
+        try {
+            checkAndNotifyAppUpdate(appCtx);
+        } catch (Exception ignored) {}
+    }
+
+    public static void schedulePeriodic(Context ctx) {
+        Context appCtx = ctx.getApplicationContext();
+        scheduleNextAlarm(appCtx);
+        try {
             JobScheduler scheduler = (JobScheduler) appCtx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
             if (scheduler == null) return;
 
@@ -69,9 +124,8 @@ public final class RatesSyncHelper {
             }
 
             ComponentName serviceComponent = new ComponentName(appCtx, RatesSyncJobService.class);
-            // Do NOT call setPersisted(true) (requires RECEIVE_BOOT_COMPLETED)
-            // or setRequiredNetworkType(...) (requires ACCESS_NETWORK_STATE on API 34+).
-            // fetchAndSaveRates() safely preserves last known rates when offline.
+            // Do NOT call setPersisted(true) or setRequiredNetworkType(...)
+            // (ACCESS_NETWORK_STATE not needed). BootAndUpdateReceiver re-arms on reboot.
             JobInfo jobInfo = new JobInfo.Builder(JOB_ID, serviceComponent)
                 .setPeriodic(INTERVAL_MS)
                 .build();
@@ -107,7 +161,7 @@ public final class RatesSyncHelper {
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "FinanceApp/4.5");
+            conn.setRequestProperty("User-Agent", "FinanceApp/5.0");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }

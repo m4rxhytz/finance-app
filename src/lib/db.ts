@@ -7,6 +7,7 @@ import type {
   Category,
   CreditCard,
   Debt,
+  ExtraBalanceHolding,
   Goal,
   RateHistoryRecord,
   RatesCacheRecord,
@@ -36,6 +37,7 @@ class FinanzasDB extends Dexie {
   shoppingItems!: Table<ShoppingItem, string>;
   creditCards!: Table<CreditCard, string>;
   ratesHistory!: Table<RateHistoryRecord, string>;
+  cryptoHoldings!: Table<ExtraBalanceHolding, string>;
 
   constructor() {
     super('finanzas-ve-db');
@@ -92,6 +94,24 @@ class FinanzasDB extends Dexie {
       shoppingItems: 'id, checked, createdAt',
       creditCards: 'id, createdAt',
     });
+    this.version(5).stores({
+      accounts: 'id, group, currency, name, createdAt',
+      transactions: 'id, type, accountId, toAccountId, categoryId, currency, date, createdAt',
+      categories: 'id, type, name, parentId',
+      ratesCache: 'id',
+      ratesHistory: 'date',
+      settings: 'id',
+      budgets: 'id, monthKey, categoryId',
+      budgetPlans: 'monthKey',
+      templates: 'id, type, createdAt',
+      goals: 'id, createdAt',
+      debts: 'id, kind, paid, createdAt',
+      recurring: 'id, type, active, dayOfMonth',
+      scheduledTransactions: 'id, status, scheduledDate, accountId, createdAt',
+      shoppingItems: 'id, checked, createdAt',
+      creditCards: 'id, createdAt',
+      cryptoHoldings: 'id, coin, accountId, createdAt',
+    });
   }
 }
 
@@ -102,6 +122,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   displayCurrency: 'USD',
   balanceRatePill: 'USD',
   balancePills: ['VES', 'USD', 'EUR', 'USDT'],
+  extraBalanceCards: [],
   ratePreference: 'bcv',
   hideBalances: false,
   hideOnLaunch: false,
@@ -305,6 +326,7 @@ export interface BackupPayload {
   scheduledTransactions?: ScheduledTransaction[];
   shoppingItems?: ShoppingItem[];
   creditCards?: CreditCard[];
+  cryptoHoldings?: ExtraBalanceHolding[];
   settings?: AppSettings;
 }
 
@@ -322,6 +344,7 @@ export async function exportBackupJson(): Promise<string> {
     scheduledTransactions,
     shoppingItems,
     creditCards,
+    cryptoHoldings,
     settings,
   ] = await Promise.all([
     db.accounts.toArray(),
@@ -336,12 +359,13 @@ export async function exportBackupJson(): Promise<string> {
     db.scheduledTransactions.toArray(),
     db.shoppingItems.toArray(),
     db.creditCards.toArray(),
+    db.cryptoHoldings.toArray(),
     db.settings.get('main'),
   ]);
 
   const payload: BackupPayload = {
     app: 'finanzas-ve',
-    version: 4,
+    version: 5,
     exportedAt: new Date().toISOString(),
     accounts,
     categories,
@@ -355,6 +379,7 @@ export async function exportBackupJson(): Promise<string> {
     scheduledTransactions,
     shoppingItems,
     creditCards,
+    cryptoHoldings,
     settings: settings ? { ...settings, geminiApiKey: '' } : undefined,
   };
 
@@ -394,6 +419,7 @@ export async function importBackupJson(jsonText: string): Promise<{
       db.scheduledTransactions,
       db.shoppingItems,
       db.creditCards,
+      db.cryptoHoldings,
       db.settings,
     ],
     async () => {
@@ -409,6 +435,7 @@ export async function importBackupJson(jsonText: string): Promise<{
       await db.scheduledTransactions.clear();
       await db.shoppingItems.clear();
       await db.creditCards.clear();
+      await db.cryptoHoldings.clear();
 
       if (parsed.accounts!.length > 0) await db.accounts.bulkPut(parsed.accounts!);
       if (parsed.categories!.length > 0) await db.categories.bulkPut(parsed.categories!);
@@ -431,6 +458,8 @@ export async function importBackupJson(jsonText: string): Promise<{
         await db.shoppingItems.bulkPut(parsed.shoppingItems);
       if (Array.isArray(parsed.creditCards) && parsed.creditCards.length > 0)
         await db.creditCards.bulkPut(parsed.creditCards);
+      if (Array.isArray(parsed.cryptoHoldings) && parsed.cryptoHoldings.length > 0)
+        await db.cryptoHoldings.bulkPut(parsed.cryptoHoldings);
 
       if (parsed.settings) {
         await db.settings.put({
@@ -872,6 +901,7 @@ export async function resetAllData(): Promise<void> {
       db.scheduledTransactions,
       db.shoppingItems,
       db.creditCards,
+      db.cryptoHoldings,
     ],
     async () => {
       await db.accounts.clear();
@@ -887,6 +917,7 @@ export async function resetAllData(): Promise<void> {
       await db.scheduledTransactions.clear();
       await db.shoppingItems.clear();
       await db.creditCards.clear();
+      await db.cryptoHoldings.clear();
     }
   );
   await ensureInitialized();

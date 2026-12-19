@@ -30,6 +30,7 @@ interface RatesNotifyNative {
   requestNotificationPermission(): Promise<{ granted: boolean; requested: boolean }>;
   getLastSyncedRates(): Promise<NativeRateSnapshot>;
   syncNowAndNotify(): Promise<NativeSyncNowResult>;
+  openBatteryOptimizationSettings(): Promise<{ opened: boolean }>;
 }
 
 const RatesNotify = registerPlugin<RatesNotifyNative>('RatesNotify');
@@ -72,4 +73,14 @@ export async function getNativeCachedRates(): Promise<NativeRateSnapshot | null>
 export async function syncNowAndNotifyNative(): Promise<NativeSyncNowResult | null> {
   if (!isAndroidNative()) return null;
   return await RatesNotify.syncNowAndNotify();
+}
+
+export async function openBatteryOptimizationSettingsNative(): Promise<boolean> {
+  if (!isAndroidNative()) return false;
+  try {
+    const res = await RatesNotify.openBatteryOptimizationSettings();
+    return Boolean(res?.opened);
+  } catch {
+    return false;
+  }
 }

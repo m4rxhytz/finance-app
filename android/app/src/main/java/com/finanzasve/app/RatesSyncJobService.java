@@ -11,18 +11,9 @@ public class RatesSyncJobService extends JobService {
         cancelled = false;
         Thread t = new Thread(() -> {
             try {
-                RatesSyncHelper.RateSnapshot snap =
-                    RatesSyncHelper.fetchAndSaveRates(getApplicationContext());
-                if (!cancelled
-                    && snap.fetchedLive
-                    && RatesSyncHelper.areNotificationsEnabled(getApplicationContext())) {
-                    RatesSyncHelper.postRateNotification(getApplicationContext(), snap);
+                if (!cancelled) {
+                    RatesSyncHelper.runBackgroundSync(getApplicationContext(), true);
                 }
-                try {
-                    if (!cancelled) {
-                        RatesSyncHelper.checkAndNotifyAppUpdate(getApplicationContext());
-                    }
-                } catch (Exception ignored) {}
             } catch (Exception ignored) {
             } finally {
                 jobFinished(params, false);

@@ -28,6 +28,7 @@ import {
 } from '@/lib/rates-sync-native';
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+const CRYPTO_REFRESH_MS = 10 * 60 * 1000;
 import type {
   Account,
   AppSettings,
@@ -38,6 +39,7 @@ import type {
   Currency,
   Debt,
   ExchangeRates,
+  ExtraBalanceHolding,
   Goal,
   RateHistoryRecord,
   RecurringItem,
@@ -77,6 +79,7 @@ interface AppContextValue {
   scheduledTransactions: ScheduledTransaction[];
   shoppingItems: ShoppingItem[];
   creditCards: CreditCard[];
+  cryptoHoldings: ExtraBalanceHolding[];
   balances: Record<string, number>;
   rates: ExchangeRates;
   ratesHistory: RateHistoryRecord[];
@@ -187,6 +190,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const rawShopping = useLiveQuery(() => db.shoppingItems.orderBy('createdAt').toArray(), []);
   const rawCards = useLiveQuery(() => db.creditCards.orderBy('createdAt').toArray(), []);
+  const rawCryptoHoldings = useLiveQuery(
+    () => db.cryptoHoldings.orderBy('createdAt').reverse().toArray(),
+    []
+  );
   const rawSettings = useLiveQuery(() => db.settings.get('main'), []);
   const rawRates = useLiveQuery(() => db.ratesCache.get('latest'), []);
   const rawRatesHistory = useLiveQuery(() => db.ratesHistory.orderBy('date').reverse().toArray(), []);
@@ -206,6 +213,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const scheduledTransactions = useMemo(() => rawScheduled ?? [], [rawScheduled]);
   const shoppingItems = useMemo(() => rawShopping ?? [], [rawShopping]);
   const creditCards = useMemo(() => rawCards ?? [], [rawCards]);
+  const cryptoHoldings = useMemo(() => rawCryptoHoldings ?? [], [rawCryptoHoldings]);
   const settings = useMemo(() => rawSettings ?? DEFAULT_SETTINGS, [rawSettings]);
   const rates = useMemo(() => rawRates ?? DEFAULT_FALLBACK_RATES, [rawRates]);
   const ratesHistory = useMemo(() => rawRatesHistory ?? [], [rawRatesHistory]);
@@ -366,7 +374,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           Date.now() - lastMs >= SIX_HOURS_MS ||
           !cached.cryptoPrices ||
           !Number.isFinite(lastCryptoMs) ||
-          Date.now() - lastCryptoMs >= 5 * 60 * 1000;
+          Date.now() - lastCryptoMs >= CRYPTO_REFRESH_MS;
         if (stale) {
           refreshRates();
         }
@@ -379,7 +387,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (document.visibilityState === 'visible') {
           refreshRates();
         }
-      }, 5 * 60 * 1000);
+      }, CRYPTO_REFRESH_MS);
       return () => {
         window.clearInterval(scheduledTimer);
         window.clearInterval(ratesTimer);
@@ -401,7 +409,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         Date.now() - lastMs >= SIX_HOURS_MS ||
         !cached.cryptoPrices ||
         !Number.isFinite(lastCryptoMs) ||
-        Date.now() - lastCryptoMs >= 5 * 60 * 1000;
+        Date.now() - lastCryptoMs >= CRYPTO_REFRESH_MS;
       if (stale) {
         refreshRates();
       }
@@ -573,6 +581,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     scheduledTransactions,
     shoppingItems,
     creditCards,
+    cryptoHoldings,
     balances,
     rates,
     ratesHistory,

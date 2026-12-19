@@ -32,9 +32,11 @@ import {
   formatBytesMb,
   getInstalledAppVersion,
   installCachedUpdate,
+  listenInstallStatus,
   LOCAL_CHANGELOG_FALLBACK,
   openInstallPermissionSettings,
   parseReleaseNotes,
+  saveCachedUpdateToDownloads,
   type ReleaseBullet,
   type ReleaseChangelogEntry,
 } from '@/lib/app-updater';
@@ -55,6 +57,7 @@ export default function MenuPage() {
   const [updateSheetOpen, setUpdateSheetOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadPct, setDownloadPct] = useState(0);
+  const [downloadBytes, setDownloadBytes] = useState(0);
   const [needsInstallPerm, setNeedsInstallPerm] = useState(false);
   const [cachedApkName, setCachedApkName] = useState('');
   const [updateError, setUpdateError] = useState('');
@@ -62,8 +65,31 @@ export default function MenuPage() {
 
   useEffect(() => {
     getInstalledAppVersion().then((v) => {
-      setInstalledVersion((v.versionName || '2.0').replace(/^v/i, ''));
+      setInstalledVersion((v.versionName || '5.0').replace(/^v/i, ''));
     });
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let handle: { remove: () => Promise<void> } | null = null;
+    listenInstallStatus((ev) => {
+      if (!active) return;
+      if (ev.status === 'cancelled') {
+        showToast(ev.message || 'Instalación cancelada', 'info');
+      } else if (ev.status === 'failed') {
+        setUpdateError(
+          ev.message ||
+            'No se pudo instalar automáticamente. Usa "Guardar APK en Descargas".'
+        );
+        showToast('Error al instalar la actualización', 'error');
+      }
+    }).then((h) => {
+      handle = h;
+    });
+    return () => {
+      active = false;
+      handle?.remove().catch(() => undefined);
+    };
   }, []);
 
   const currentVersion = updateInfo?.currentVersion || installedVersion;
@@ -83,11 +109,15 @@ export default function MenuPage() {
     setNeedsInstallPerm(false);
     setDownloading(true);
     setDownloadPct(0);
+    setDownloadBytes(0);
     try {
       const res = await downloadAndInstallUpdate(
         updateInfo.apkUrl,
         updateInfo.apkName,
-        (ev) => setDownloadPct(ev.percent)
+        (ev) => {
+          setDownloadPct(ev.percent);
+          setDownloadBytes(ev.downloadedBytes || 0);
+        }
       );
       if (res.status === 'needs_permission') {
         setCachedApkName(res.filename);
@@ -129,6 +159,24 @@ export default function MenuPage() {
       }
     } catch (err) {
       setUpdateError(err instanceof Error ? err.message : 'Error al abrir el instalador.');
+    }
+  };
+
+  const handleSaveManualApk = async () => {
+    if (cachedApkName) {
+      try {
+        const res = await saveCachedUpdateToDownloads(cachedApkName);
+        if (res.saved) {
+          showToast(`Guardado en ${res.path}`, 'success', 4000);
+          return;
+        }
+      } catch {
+        // Fallback to opening direct browser download
+      }
+    }
+    if (updateInfo?.apkUrl) {
+      window.open(updateInfo.apkUrl, '_blank', 'noopener,noreferrer');
+      showToast('Descargando desde el navegador...', 'info');
     }
   };
 
@@ -459,12 +507,18 @@ export default function MenuPage() {
                   <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                       <span>Descargando actualización...</span>
-                      <span className="tabular-nums">{downloadPct}%</span>
+                      <span className="tabular-nums">
+                        {downloadPct >= 0
+                          ? `${downloadPct}%`
+                          : formatBytesMb(downloadBytes) || '...'}
+                      </span>
                     </div>
                     <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[var(--acc-primary)] transition-all duration-150"
-                        style={{ width: `${downloadPct}%` }}
+                        style={{
+                          width: `${downloadPct >= 0 ? downloadPct : 45}%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -515,9 +569,21 @@ export default function MenuPage() {
                     <Download className="w-4 h-4" />
                     <span>
                       {downloading
-                        ? `Descargando ${downloadPct}%...`
+                        ? downloadPct >= 0
+                          ? `Descargando ${downloadPct}%...`
+                          : `Descargando ${formatBytesMb(downloadBytes)}...`
                         : 'Descargar e instalar ahora'}
                     </span>
+                  </button>
+                )}
+
+                {!downloading && (cachedApkName || updateError) && (
+                  <button
+                    type="button"
+                    onClick={handleSaveManualApk}
+                    className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold hover:bg-slate-200 transition"
+                  >
+                    Guardar APK en Descargas (Honor / instalación manual)
                   </button>
                 )}
               </div>

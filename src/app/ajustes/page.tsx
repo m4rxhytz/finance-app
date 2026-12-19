@@ -42,6 +42,7 @@ import {
 } from '@/lib/db';
 import { saveTextFile } from '@/lib/file-export';
 import {
+  openBatteryOptimizationSettingsNative,
   requestNativeNotificationPermission,
   syncNowAndNotifyNative,
 } from '@/lib/rates-sync-native';
@@ -551,7 +552,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finance v4.5 · Modo Local
+        Finance v5.0 · Modo Local
       </div>
 
       {/* Focused Sub-Panel Modal */}
@@ -827,7 +828,7 @@ function AjustesContent() {
                       Notificación de tasas cada 6 horas
                     </div>
                     <div className="text-[11px] text-slate-500 leading-snug mt-0.5">
-                      Recibe un aviso cada 6 h con el Euro, Dólar y USDT actualizados y guarda el último dato.
+                      Recibe tasas (USD, EUR y USDT) y avisos de nuevas versiones sin necesidad de abrir la app.
                     </div>
                   </div>
                   <input
@@ -864,6 +865,24 @@ function AjustesContent() {
                   <Bell className="w-3.5 h-3.5" />
                   <span>Probar notificación de tasas ahora</span>
                 </button>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5">
+                  <div className="text-[11px] text-slate-600 leading-relaxed">
+                    En teléfonos <strong>Honor / Xiaomi</strong>, desactiva el ahorro de batería (o activa &ldquo;Gestionar manualmente&rdquo; en Inicio de aplicaciones) para recibir notificaciones de tasas y actualizaciones sin abrir Finance.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await openBatteryOptimizationSettingsNative();
+                      if (!ok) {
+                        showToast('Disponible solo en la app Android', 'info');
+                      }
+                    }}
+                    className="w-full py-2 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs font-bold hover:bg-slate-100 transition"
+                  >
+                    Permitir en segundo plano (Honor / Xiaomi)
+                  </button>
+                </div>
               </div>
             )}
 

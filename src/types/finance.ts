@@ -20,6 +20,19 @@ export type CryptoCoinId =
 
 export type BalanceRatePill = 'VES' | 'USD' | 'EUR' | 'USDT' | CryptoCoinId;
 
+export type ExtraBalanceCoin = 'EUR' | CryptoCoinId;
+
+export interface ExtraBalanceHolding {
+  id: string;
+  coin: ExtraBalanceCoin;
+  amount: number;
+  accountId?: string;
+  accountName: string;
+  institution: string;
+  note?: string;
+  createdAt: string;
+}
+
 export interface CryptoPriceEntry {
   priceUsd: number;
   change24hPct: number;
@@ -127,6 +140,7 @@ export interface AppSettings {
   displayCurrency: Currency;
   balanceRatePill?: BalanceRatePill;
   balancePills?: BalanceRatePill[];
+  extraBalanceCards?: ExtraBalanceCoin[];
   ratePreference: RatePreference;
   hideBalances: boolean;
   hideOnLaunch?: boolean;

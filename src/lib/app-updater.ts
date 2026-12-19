@@ -3,12 +3,18 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '4.5';
+const FALLBACK_VERSION = '5.0';
 
 export interface DownloadProgressEvent {
   percent: number;
   downloadedBytes: number;
   totalBytes: number;
+}
+
+export interface InstallStatusEvent {
+  status: 'success' | 'cancelled' | 'failed';
+  code: number;
+  message: string;
 }
 
 interface AppUpdaterNative {
@@ -22,6 +28,9 @@ interface AppUpdaterNative {
   installCachedApk(opts: {
     filename: string;
   }): Promise<{ status: 'installing' | 'needs_permission'; filename: string }>;
+  saveCachedApkToDownloads(opts: {
+    filename: string;
+  }): Promise<{ saved: boolean; path: string }>;
   notifyUpdateAvailable(opts: {
     latestVersion: string;
     releaseTitle?: string;
@@ -29,6 +38,10 @@ interface AppUpdaterNative {
   addListener(
     eventName: 'downloadProgress',
     listenerFunc: (data: DownloadProgressEvent) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'installStatus',
+    listenerFunc: (data: InstallStatusEvent) => void
   ): Promise<PluginListenerHandle>;
 }
 
@@ -126,6 +139,30 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '5.0.0',
+    title: 'Finance v5.0',
+    publishedAt: '',
+    summary: 'Balances extra de criptomonedas, actualización cada 10 min, arreglo para Honor MagicOS y notificaciones reales en segundo plano.',
+    items: [
+      {
+        title: 'Agregar más balances',
+        text: 'En Mis balances puedes agregar EUR y criptomonedas (BTC, ETH, SOL, BNB, USDC, XRP, TRX, TON, LTC, DOGE), registrar saldo indicando la cuenta o billetera y alternar el equivalente entre USD y Bs.',
+      },
+      {
+        title: 'Criptos cada 10 minutos (sin notificaciones)',
+        text: 'Las tasas de criptomonedas se actualizan en silencio cada 10 minutos mientras usas la app; las notificaciones de tasas siguen mostrando únicamente USD, EUR y USDT.',
+      },
+      {
+        title: 'Instalación corregida en Honor / MagicOS',
+        text: 'El actualizador ahora usa PackageInstaller.Session nativo y añade opción para guardar el APK en Descargas/Finance si algún dispositivo bloquea la instalación interna.',
+      },
+      {
+        title: 'Notificaciones sin abrir la app',
+        text: 'Se agregó AlarmManager con setAndAllowWhileIdle y reinicio automático al encender el teléfono para recibir tanto tasas cada 6 h como avisos de nuevas versiones sin entrar a la app.',
+      },
+    ],
+  },
   {
     version: '4.5.0',
     title: 'Finance v4.5',
@@ -291,10 +328,10 @@ export async function getInstalledAppVersion(): Promise<{
     try {
       return await AppUpdater.getInstalledVersion();
     } catch {
-      return { versionName: FALLBACK_VERSION, versionCode: 6 };
+      return { versionName: FALLBACK_VERSION, versionCode: 7 };
     }
   }
-  return { versionName: FALLBACK_VERSION, versionCode: 6 };
+  return { versionName: FALLBACK_VERSION, versionCode: 7 };
 }
 
 export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
@@ -415,4 +452,23 @@ export async function installCachedUpdate(
 ): Promise<{ status: 'installing' | 'needs_permission' }> {
   const res = await AppUpdater.installCachedApk({ filename: apkName });
   return { status: res.status };
+}
+
+export async function saveCachedUpdateToDownloads(
+  apkName: string
+): Promise<{ saved: boolean; path: string }> {
+  return await AppUpdater.saveCachedApkToDownloads({ filename: apkName });
+}
+
+export async function listenInstallStatus(
+  handler: (ev: InstallStatusEvent) => void
+): Promise<PluginListenerHandle | null> {
+  if (!(Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android')) {
+    return null;
+  }
+  try {
+    return await AppUpdater.addListener('installStatus', handler);
+  } catch {
+    return null;
+  }
 }
