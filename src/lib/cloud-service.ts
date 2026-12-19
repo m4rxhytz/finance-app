@@ -116,6 +116,7 @@ export async function signUpCloud(
     email: cleanEmail,
     password,
     options: {
+      emailRedirectTo: 'https://m4rxhytz.github.io/finance-app/',
       data: { display_name: displayName.trim() || 'Finance' },
     },
   });
