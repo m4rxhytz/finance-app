@@ -38,6 +38,15 @@ export interface AdminAnnouncementRecord {
   expires_at: string | null;
 }
 
+export interface AdminNotificationRecord {
+  id: string;
+  title: string;
+  body: string;
+  kind: 'general' | 'update' | 'alert';
+  active: boolean;
+  created_at: string;
+}
+
 export interface AdminDashboardStats {
   total_users: number;
   active_last_7d: number;
@@ -337,6 +346,74 @@ export async function deleteAnnouncementAdmin(id: string): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Nube no configurada.');
   const { error } = await sb.from('admin_announcements').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+// Admin Push Notifications (delivered in-app + 15-min background check)
+export async function fetchActiveAdminNotifications(): Promise<AdminNotificationRecord[]> {
+  const sb = getSupabaseClient();
+  if (!sb) return [];
+  try {
+    const { data, error } = await sb
+      .from('admin_notifications')
+      .select('id, title, body, kind, active, created_at')
+      .eq('active', true)
+      .order('created_at', { ascending: false })
+      .limit(5);
+    if (error || !Array.isArray(data)) return [];
+    return data as AdminNotificationRecord[];
+  } catch {
+    return [];
+  }
+}
+
+export async function listAllAdminNotificationsAdmin(): Promise<AdminNotificationRecord[]> {
+  const sb = getSupabaseClient();
+  if (!sb) return [];
+  const { data, error } = await sb
+    .from('admin_notifications')
+    .select('id, title, body, kind, active, created_at')
+    .order('created_at', { ascending: false })
+    .limit(30);
+  if (error) throw new Error(error.message);
+  return (data || []) as AdminNotificationRecord[];
+}
+
+export async function sendAdminNotificationAdmin(input: {
+  title: string;
+  body: string;
+  kind?: 'general' | 'update' | 'alert';
+}): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  const { data: userData } = await sb.auth.getUser();
+  const { error } = await sb.from('admin_notifications').insert({
+    title: input.title.trim(),
+    body: input.body.trim(),
+    kind: input.kind || 'general',
+    active: true,
+    created_by: userData.user?.id ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function toggleAdminNotificationActiveAdmin(
+  id: string,
+  active: boolean
+): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  const { error } = await sb
+    .from('admin_notifications')
+    .update({ active })
+    .eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteAdminNotificationAdmin(id: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  const { error } = await sb.from('admin_notifications').delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
 

@@ -31,6 +31,13 @@ interface RatesNotifyNative {
   getLastSyncedRates(): Promise<NativeRateSnapshot>;
   syncNowAndNotify(): Promise<NativeSyncNowResult>;
   openBatteryOptimizationSettings(): Promise<{ opened: boolean }>;
+  notifyAdminMessage(opts: {
+    id: string;
+    title: string;
+    body: string;
+    force?: boolean;
+  }): Promise<{ notified: boolean }>;
+  checkAdminMessagesNow(): Promise<{ notified: boolean }>;
 }
 
 const RatesNotify = registerPlugin<RatesNotifyNative>('RatesNotify');
@@ -80,6 +87,31 @@ export async function openBatteryOptimizationSettingsNative(): Promise<boolean> 
   try {
     const res = await RatesNotify.openBatteryOptimizationSettings();
     return Boolean(res?.opened);
+  } catch {
+    return false;
+  }
+}
+
+export async function notifyAdminMessageNative(opts: {
+  id: string;
+  title: string;
+  body: string;
+  force?: boolean;
+}): Promise<boolean> {
+  if (!isAndroidNative()) return false;
+  try {
+    const res = await RatesNotify.notifyAdminMessage(opts);
+    return Boolean(res?.notified);
+  } catch {
+    return false;
+  }
+}
+
+export async function checkAdminMessagesNowNative(): Promise<boolean> {
+  if (!isAndroidNative()) return false;
+  try {
+    const res = await RatesNotify.checkAdminMessagesNow();
+    return Boolean(res?.notified);
   } catch {
     return false;
   }

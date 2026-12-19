@@ -12,7 +12,11 @@ public class RatesSyncJobService extends JobService {
         Thread t = new Thread(() -> {
             try {
                 if (!cancelled) {
-                    RatesSyncHelper.runBackgroundSync(getApplicationContext(), true);
+                    if (params != null && params.getJobId() == RatesSyncHelper.ADMIN_JOB_ID) {
+                        RatesSyncHelper.runAdminCheckSync(getApplicationContext());
+                    } else {
+                        RatesSyncHelper.runBackgroundSync(getApplicationContext(), true);
+                    }
                 }
             } catch (Exception ignored) {
             } finally {

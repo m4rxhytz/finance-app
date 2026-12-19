@@ -115,17 +115,29 @@ export default function InicioPage() {
     activeAnnouncements,
   } = useApp();
 
-  const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(null);
+  const [dismissedAnnouncementIds, setDismissedAnnouncementIds] = useState<string[]>([]);
   useEffect(() => {
     try {
-      setDismissedAnnouncementId(localStorage.getItem('finance_dismissed_ann_id'));
+      const rawArr = localStorage.getItem('finance_dismissed_ann_ids');
+      let ids: string[] = [];
+      if (rawArr) {
+        const parsed = JSON.parse(rawArr);
+        if (Array.isArray(parsed)) {
+          ids = parsed.filter((x): x is string => typeof x === 'string');
+        }
+      }
+      const legacy = localStorage.getItem('finance_dismissed_ann_id');
+      if (legacy && !ids.includes(legacy)) {
+        ids.push(legacy);
+      }
+      setDismissedAnnouncementIds(ids);
     } catch {
       // ignore storage errors
     }
   }, []);
   const visibleAnnouncement = useMemo(
-    () => activeAnnouncements.find((a) => a.id !== dismissedAnnouncementId) || null,
-    [activeAnnouncements, dismissedAnnouncementId]
+    () => activeAnnouncements.find((a) => !dismissedAnnouncementIds.includes(a.id)) || null,
+    [activeAnnouncements, dismissedAnnouncementIds]
   );
 
   const [monthKey, setMonthKey] = useState('');
@@ -560,12 +572,17 @@ export default function InicioPage() {
             <button
               type="button"
               onClick={() => {
-                setDismissedAnnouncementId(visibleAnnouncement.id);
-                try {
-                  localStorage.setItem('finance_dismissed_ann_id', visibleAnnouncement.id);
-                } catch {
-                  // ignore
-                }
+                setDismissedAnnouncementIds((prev) => {
+                  const next = prev.includes(visibleAnnouncement.id)
+                    ? prev
+                    : [...prev.slice(-24), visibleAnnouncement.id];
+                  try {
+                    localStorage.setItem('finance_dismissed_ann_ids', JSON.stringify(next));
+                  } catch {
+                    // ignore
+                  }
+                  return next;
+                });
               }}
               className="p-1 rounded-full opacity-60 hover:opacity-100 shrink-0"
               aria-label="Cerrar aviso"

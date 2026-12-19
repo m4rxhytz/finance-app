@@ -28,6 +28,7 @@ import {
 } from '@/lib/app-updater';
 import {
   checkIsCloudAdmin,
+  fetchActiveAdminNotifications,
   fetchActiveAnnouncements,
   getCurrentCloudUser,
   onCloudAuthStateChange,
@@ -38,10 +39,13 @@ import {
 import {
   configureNativeRatesSync,
   getNativeCachedRates,
+  notifyAdminMessageNative,
 } from '@/lib/rates-sync-native';
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const CRYPTO_REFRESH_MS = 10 * 60 * 1000;
+const ANNOUNCEMENTS_POLL_MS = 60 * 1000;
+const MAX_ADMIN_NOTIF_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 import type {
   Account,
   AppSettings,
@@ -120,6 +124,7 @@ interface AppContextValue {
   cloudUser: CloudUser | null;
   isCloudAdmin: boolean;
   activeAnnouncements: AdminAnnouncementRecord[];
+  refreshAnnouncements: () => Promise<void>;
   refreshCloudSession: () => Promise<void>;
 }
 
@@ -595,12 +600,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [rawSettings?.userName]);
 
+  const refreshAnnouncements = useCallback(async () => {
+    try {
+      const [anns, notifs] = await Promise.all([
+        fetchActiveAnnouncements(),
+        fetchActiveAdminNotifications(),
+      ]);
+      setActiveAnnouncements(anns);
+      const nowMs = Date.now();
+      for (const n of [...notifs].reverse()) {
+        const createdMs = n.created_at ? Date.parse(n.created_at) : 0;
+        if (createdMs > 0 && nowMs - createdMs > MAX_ADMIN_NOTIF_AGE_MS) continue;
+        await notifyAdminMessageNative({
+          id: n.id,
+          title: n.title,
+          body: n.body,
+          force: false,
+        });
+      }
+    } catch {
+      // Keep running offline
+    }
+  }, []);
+
   useEffect(() => {
     if (!ready) return;
     refreshCloudSession();
-    fetchActiveAnnouncements()
-      .then(setActiveAnnouncements)
-      .catch(() => undefined);
+    refreshAnnouncements();
 
     const unsubscribe = onCloudAuthStateChange((user) => {
       setCloudUser(user);
@@ -617,7 +643,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     });
     return () => unsubscribe();
-  }, [ready, refreshCloudSession, rawSettings?.userName]);
+  }, [ready, refreshCloudSession, refreshAnnouncements, rawSettings?.userName]);
+
+  useEffect(() => {
+    if (!ready || typeof window === 'undefined' || typeof document === 'undefined') return;
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        refreshAnnouncements();
+      }
+    };
+    const onOnline = () => {
+      refreshAnnouncements();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('online', onOnline);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshAnnouncements();
+      }
+    }, ANNOUNCEMENTS_POLL_MS);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('online', onOnline);
+      window.clearInterval(interval);
+    };
+  }, [ready, refreshAnnouncements]);
 
   const installPwa = useCallback(async () => {
     if (!installPrompt) return false;
@@ -672,6 +722,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     cloudUser,
     isCloudAdmin,
     activeAnnouncements,
+    refreshAnnouncements,
     refreshCloudSession,
   };
 

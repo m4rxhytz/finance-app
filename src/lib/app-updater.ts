@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '6.2';
+const FALLBACK_VERSION = '6.3';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -140,6 +140,26 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '6.3.0',
+    title: 'Finance v6.3',
+    publishedAt: '',
+    summary: 'Nuevo icono monocromático en notificaciones, avisos del admin en vivo y envío de notificaciones desde el Panel de Administrador.',
+    items: [
+      {
+        title: 'Logo corregido en notificaciones',
+        text: 'Se reemplazó el cuadrado blanco por la silueta oficial de Finance en color blanco transparente con acento verde esmeralda en todas las notificaciones.',
+      },
+      {
+        title: 'Avisos del admin actualizados en vivo',
+        text: 'Los avisos de Inicio ahora se refrescan al abrir la app, al volver de segundo plano, al recuperar conexión y cada 60 segundos, sin bloquear avisos nuevos al cerrar uno anterior.',
+      },
+      {
+        title: 'Notificaciones desde el Panel Admin',
+        text: 'Nueva pestaña Notif. en el Panel de Administrador para enviar notificaciones a todos los usuarios (con botón para probar en tu teléfono), entregadas al instante en la app y cada ~15 minutos en segundo plano.',
+      },
+    ],
+  },
   {
     version: '6.2.0',
     title: 'Finance v6.2',

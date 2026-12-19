@@ -145,4 +145,42 @@ public class RatesNotifyPlugin extends Plugin {
             call.reject("No se pudieron abrir los ajustes de batería: " + e.getMessage(), e);
         }
     }
+
+    @PluginMethod
+    public void notifyAdminMessage(PluginCall call) {
+        try {
+            String id = call.getString("id", "");
+            String title = call.getString("title", "");
+            String body = call.getString("body", "");
+            boolean force = Boolean.TRUE.equals(call.getBoolean("force", false));
+            boolean notified = RatesSyncHelper.postAdminNotificationIfNew(
+                getContext().getApplicationContext(),
+                id,
+                title,
+                body,
+                force
+            );
+            JSObject ret = new JSObject();
+            ret.put("notified", notified);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Error al mostrar notificación: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void checkAdminMessagesNow(PluginCall call) {
+        final Context ctx = getContext().getApplicationContext();
+        new Thread(() -> {
+            try {
+                boolean p1 = RatesSyncHelper.checkAndNotifyAdminPush(ctx);
+                boolean p2 = RatesSyncHelper.checkAndNotifyAdminAnnouncement(ctx);
+                JSObject ret = new JSObject();
+                ret.put("notified", p1 || p2);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Error al consultar notificaciones: " + e.getMessage(), e);
+            }
+        }).start();
+    }
 }

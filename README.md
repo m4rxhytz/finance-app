@@ -49,6 +49,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finance v6.3** | `v6.3.0` | Logo monocromático oficial en todas las notificaciones (sin cuadrado blanco), avisos del admin actualizados en vivo en *Inicio* y nueva pestaña *Notif.* en el Panel de Administrador para enviar notificaciones a todos los usuarios (incluida prueba local y revisión cada ~15 min en segundo plano). |
 | **Finance v6.2** | `v6.2.0` | Nuevo icono oficial de Finance (Android adaptable y redondo, pantalla de carga, web y encabezado de *Inicio*) y pantalla *Cuenta y Nube* mucho más clara con botón directo *Volver al inicio*, copia de seguridad opcional desplegable y errores traducidos al español. |
 | **Finance v6.1** | `v6.1.0` | Botón del ojito para ver/ocultar contraseñas y claves de respaldo cifrado en *Cuenta y Nube* (sin mayúscula automática), mensajes claros en español y verificación de correo en GitHub Pages. |
 | **Finance v6.0** | `v6.0.0` | Base de datos segura con **Supabase (RLS forzado)**, cuentas opcionales, panel de **Administrador** validado en servidor (métricas sin montos, versiones remotas y avisos globales) y **respaldo en la nube cifrado Zero-Knowledge (AES-256-GCM + PBKDF2)** sin exponer secretos en GitHub ni en la APK. |

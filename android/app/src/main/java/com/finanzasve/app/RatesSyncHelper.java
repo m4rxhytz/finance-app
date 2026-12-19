@@ -23,7 +23,10 @@ import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 import org.json.JSONArray;
@@ -35,16 +38,24 @@ public final class RatesSyncHelper {
     public static final String KEY_NOTIF_ASKED = "notif_perm_asked";
     public static final String CHANNEL_ID = "finance_rates_channel";
     public static final String UPDATE_CHANNEL_ID = "finance_updates_channel";
+    public static final String ADMIN_CHANNEL_ID = "finance_admin_channel";
     public static final String KEY_LAST_NOTIFIED_UPDATE = "last_notified_update_version";
     public static final String KEY_LAST_NOTIFIED_ANNOUNCEMENT = "last_notified_announcement_id";
+    public static final String KEY_NOTIFIED_ADMIN_IDS = "notified_admin_push_ids";
     public static final int NOTIFICATION_ID = 3001;
     public static final int UPDATE_NOTIFICATION_ID = 3002;
     public static final int ANNOUNCEMENT_NOTIFICATION_ID = 3003;
+    public static final int ADMIN_PUSH_NOTIFICATION_ID_BASE = 3100;
     public static final int JOB_ID = 3001;
+    public static final int ADMIN_JOB_ID = 3004;
     public static final int ALARM_REQUEST_CODE = 3001;
+    public static final int ADMIN_ALARM_REQUEST_CODE = 3004;
     public static final String KEY_LAST_BG_SYNC_MS = "last_bg_sync_ms";
     private static final long INTERVAL_MS = 6L * 60L * 60L * 1000L;
+    private static final long ADMIN_INTERVAL_MS = 15L * 60L * 1000L;
     private static final long MIN_BG_GAP_MS = 30L * 60L * 1000L;
+    private static final long MAX_ADMIN_NOTIF_AGE_MS = 7L * 24L * 60L * 60L * 1000L;
+    private static final int FINANCE_ACCENT_COLOR = 0xFF52A675;
     private static final String GITHUB_LATEST_RELEASE_URL =
         "https://api.github.com/repos/m4rxhytz/finance-app/releases/latest";
 
@@ -114,31 +125,86 @@ public final class RatesSyncHelper {
         try {
             checkAndNotifyAdminAnnouncement(appCtx);
         } catch (Exception ignored) {}
+
+        try {
+            checkAndNotifyAdminPush(appCtx);
+        } catch (Exception ignored) {}
+    }
+
+    public static void scheduleNextAdminAlarm(Context ctx) {
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            android.app.AlarmManager am =
+                (android.app.AlarmManager) appCtx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent intent = new Intent(appCtx, RatesAlarmReceiver.class);
+            intent.putExtra("mode", "admin");
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getBroadcast(appCtx, ADMIN_ALARM_REQUEST_CODE, intent, flags);
+            long triggerAt = System.currentTimeMillis() + ADMIN_INTERVAL_MS;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            } else {
+                am.set(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("RatesSyncHelper", "Failed to schedule admin alarm", e);
+        }
+    }
+
+    public static void runAdminCheckSync(Context ctx) {
+        Context appCtx = ctx.getApplicationContext();
+        // Always re-arm the 15-min admin/updates alarm without touching 6h rates schedule
+        scheduleNextAdminAlarm(appCtx);
+        try {
+            checkAndNotifyAdminPush(appCtx);
+        } catch (Exception ignored) {}
+        try {
+            checkAndNotifyAdminAnnouncement(appCtx);
+        } catch (Exception ignored) {}
+        try {
+            checkAndNotifyAppUpdate(appCtx);
+        } catch (Exception ignored) {}
     }
 
     public static void schedulePeriodic(Context ctx) {
         Context appCtx = ctx.getApplicationContext();
         scheduleNextAlarm(appCtx);
+        scheduleNextAdminAlarm(appCtx);
         try {
             JobScheduler scheduler = (JobScheduler) appCtx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
             if (scheduler == null) return;
 
+            boolean hasRatesJob = false;
+            boolean hasAdminJob = false;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                if (scheduler.getPendingJob(JOB_ID) != null) {
-                    return;
-                }
+                hasRatesJob = scheduler.getPendingJob(JOB_ID) != null;
+                hasAdminJob = scheduler.getPendingJob(ADMIN_JOB_ID) != null;
             }
 
             ComponentName serviceComponent = new ComponentName(appCtx, RatesSyncJobService.class);
             // Do NOT call setPersisted(true) or setRequiredNetworkType(...)
             // (ACCESS_NETWORK_STATE not needed). BootAndUpdateReceiver re-arms on reboot.
-            JobInfo jobInfo = new JobInfo.Builder(JOB_ID, serviceComponent)
-                .setPeriodic(INTERVAL_MS)
-                .build();
-
-            int result = scheduler.schedule(jobInfo);
-            if (result != JobScheduler.RESULT_SUCCESS) {
-                android.util.Log.w("RatesSyncHelper", "JobScheduler.schedule returned " + result);
+            if (!hasRatesJob) {
+                JobInfo jobInfo = new JobInfo.Builder(JOB_ID, serviceComponent)
+                    .setPeriodic(INTERVAL_MS)
+                    .build();
+                int result = scheduler.schedule(jobInfo);
+                if (result != JobScheduler.RESULT_SUCCESS) {
+                    android.util.Log.w("RatesSyncHelper", "JobScheduler.schedule(rates) returned " + result);
+                }
+            }
+            if (!hasAdminJob) {
+                JobInfo adminJobInfo = new JobInfo.Builder(ADMIN_JOB_ID, serviceComponent)
+                    .setPeriodic(ADMIN_INTERVAL_MS)
+                    .build();
+                int adminResult = scheduler.schedule(adminJobInfo);
+                if (adminResult != JobScheduler.RESULT_SUCCESS) {
+                    android.util.Log.w("RatesSyncHelper", "JobScheduler.schedule(admin) returned " + adminResult);
+                }
             }
         } catch (Exception e) {
             android.util.Log.w("RatesSyncHelper", "Failed to schedule periodic sync", e);
@@ -167,7 +233,7 @@ public final class RatesSyncHelper {
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "FinanceApp/6.1");
+            conn.setRequestProperty("User-Agent", "FinanceApp/6.3");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }
@@ -398,7 +464,8 @@ public final class RatesSyncHelper {
         PendingIntent pi = PendingIntent.getActivity(ctx, 0, openIntent, piFlags);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_finance)
+            .setColor(FINANCE_ACCENT_COLOR)
             .setContentTitle("Finance: tasa actualizada")
             .setContentText(body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
@@ -504,7 +571,8 @@ public final class RatesSyncHelper {
             PendingIntent pi = PendingIntent.getActivity(appCtx, 1, openIntent, piFlags);
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(appCtx, UPDATE_CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_finance)
+                .setColor(FINANCE_ACCENT_COLOR)
                 .setContentTitle("Finance: nueva actualización disponible")
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
@@ -529,8 +597,10 @@ public final class RatesSyncHelper {
             conn.setReadTimeout(10000);
             conn.setRequestProperty("Accept", "application/json");
             conn.setRequestProperty("apikey", apiKey);
-            conn.setRequestProperty("Authorization", "Bearer " + apiKey);
-            conn.setRequestProperty("User-Agent", "FinanceApp/6.1");
+            if (!apiKey.startsWith("sb_publishable_")) {
+                conn.setRequestProperty("Authorization", "Bearer " + apiKey);
+            }
+            conn.setRequestProperty("User-Agent", "FinanceApp/6.3");
             if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
                 return null;
             }
@@ -595,7 +665,8 @@ public final class RatesSyncHelper {
             PendingIntent pi = PendingIntent.getActivity(appCtx, 2, openIntent, piFlags);
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(appCtx, UPDATE_CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_finance)
+                .setColor(FINANCE_ACCENT_COLOR)
                 .setContentTitle("Finance: " + title)
                 .setContentText(message)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
@@ -606,6 +677,179 @@ public final class RatesSyncHelper {
             NotificationManagerCompat.from(appCtx).notify(ANNOUNCEMENT_NOTIFICATION_ID, builder.build());
             prefs.edit().putString(KEY_LAST_NOTIFIED_ANNOUNCEMENT, id).apply();
             return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static void ensureAdminChannel(Context ctx) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            if (nm == null) return;
+            NotificationChannel existing = nm.getNotificationChannel(ADMIN_CHANNEL_ID);
+            if (existing == null) {
+                NotificationChannel ch = new NotificationChannel(
+                    ADMIN_CHANNEL_ID,
+                    "Notificaciones de Finance",
+                    NotificationManager.IMPORTANCE_HIGH
+                );
+                ch.setDescription("Mensajes y avisos importantes enviados por el equipo de Finance.");
+                ch.enableVibration(true);
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
+    private static long parseIsoUtcMillis(String iso) {
+        if (iso == null || iso.trim().isEmpty()) return 0L;
+        String clean = iso.trim();
+        // Normalize fractional seconds / timezone for SimpleDateFormat
+        clean = clean.replace(" ", "T");
+        if (clean.endsWith("+00:00")) {
+            clean = clean.substring(0, clean.length() - 6) + "Z";
+        }
+        String[] patterns = new String[]{
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        };
+        for (String pat : patterns) {
+            try {
+                SimpleDateFormat sdf = new SimpleDateFormat(pat, Locale.US);
+                sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
+                Date d = sdf.parse(clean);
+                if (d != null) return d.getTime();
+            } catch (Exception ignored) {}
+        }
+        // Fallback: strip fractional seconds before parsing
+        try {
+            int dotIdx = clean.indexOf('.');
+            if (dotIdx > 0 && clean.endsWith("Z")) {
+                String trimmed = clean.substring(0, dotIdx) + "Z";
+                SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+                sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
+                Date d = sdf.parse(trimmed);
+                if (d != null) return d.getTime();
+            }
+        } catch (Exception ignored) {}
+        return 0L;
+    }
+
+    public static boolean postAdminNotificationIfNew(
+        Context ctx,
+        String id,
+        String title,
+        String body,
+        boolean force
+    ) {
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            if (!force && !areNotificationsEnabled(appCtx)) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(appCtx, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                    return false;
+                }
+            }
+
+            String cleanId = id == null ? "" : id.trim();
+            String cleanTitle = title == null ? "" : title.trim();
+            String cleanBody = body == null ? "" : body.trim();
+            if (cleanId.isEmpty() || cleanTitle.isEmpty() || cleanBody.isEmpty()) return false;
+
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            List<String> seen = new ArrayList<>();
+            String rawSeen = prefs.getString(KEY_NOTIFIED_ADMIN_IDS, "");
+            if (rawSeen != null && !rawSeen.isEmpty()) {
+                for (String s : Arrays.asList(rawSeen.split(","))) {
+                    if (!s.isEmpty()) seen.add(s);
+                }
+            }
+            if (!force && seen.contains(cleanId)) {
+                return false;
+            }
+
+            ensureAdminChannel(appCtx);
+
+            Intent openIntent = new Intent(appCtx, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            int notifId = ADMIN_PUSH_NOTIFICATION_ID_BASE + (Math.abs(cleanId.hashCode()) % 50);
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                piFlags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getActivity(appCtx, notifId, openIntent, piFlags);
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(appCtx, ADMIN_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_finance)
+                .setColor(FINANCE_ACCENT_COLOR)
+                .setContentTitle(cleanTitle)
+                .setContentText(cleanBody)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(cleanBody))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(pi);
+
+            NotificationManagerCompat.from(appCtx).notify(notifId, builder.build());
+
+            if (!force) {
+                seen.add(cleanId);
+                while (seen.size() > 25) {
+                    seen.remove(0);
+                }
+                StringBuilder joined = new StringBuilder();
+                for (int i = 0; i < seen.size(); i++) {
+                    if (i > 0) joined.append(',');
+                    joined.append(seen.get(i));
+                }
+                prefs.edit().putString(KEY_NOTIFIED_ADMIN_IDS, joined.toString()).apply();
+            }
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public static boolean checkAndNotifyAdminPush(Context ctx) {
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            if (!areNotificationsEnabled(appCtx)) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(appCtx, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                    return false;
+                }
+            }
+            String baseUrl = BuildConfig.SUPABASE_URL;
+            String apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY;
+            if (baseUrl == null || baseUrl.isEmpty() || apiKey == null || apiKey.isEmpty()) {
+                return false;
+            }
+            String url = baseUrl
+                + "/rest/v1/admin_notifications?active=eq.true&order=created_at.desc&limit=5"
+                + "&select=id,title,body,kind,created_at";
+            String json = httpGetWithApiKey(url, apiKey);
+            if (json == null || json.isEmpty()) return false;
+            JSONArray arr = new JSONArray(json);
+            long nowMs = System.currentTimeMillis();
+            boolean anyPosted = false;
+            // Deliver oldest-to-newest among top 5 active notifications
+            for (int i = arr.length() - 1; i >= 0; i--) {
+                JSONObject obj = arr.optJSONObject(i);
+                if (obj == null) continue;
+                String id = obj.optString("id", "");
+                String title = obj.optString("title", "");
+                String body = obj.optString("body", "");
+                String createdAt = obj.optString("created_at", "");
+                long createdMs = parseIsoUtcMillis(createdAt);
+                if (createdMs > 0L && (nowMs - createdMs) > MAX_ADMIN_NOTIF_AGE_MS) {
+                    continue;
+                }
+                if (postAdminNotificationIfNew(appCtx, id, title, body, false)) {
+                    anyPosted = true;
+                }
+            }
+            return anyPosted;
         } catch (Exception ignored) {
             return false;
         }

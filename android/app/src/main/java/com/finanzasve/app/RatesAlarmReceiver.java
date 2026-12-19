@@ -8,10 +8,15 @@ public class RatesAlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(final Context context, Intent intent) {
         final Context appCtx = context.getApplicationContext();
+        final String mode = intent != null ? intent.getStringExtra("mode") : null;
         final PendingResult pending = goAsync();
         Thread t = new Thread(() -> {
             try {
-                RatesSyncHelper.runBackgroundSync(appCtx, true);
+                if ("admin".equals(mode)) {
+                    RatesSyncHelper.runAdminCheckSync(appCtx);
+                } else {
+                    RatesSyncHelper.runBackgroundSync(appCtx, true);
+                }
             } catch (Exception ignored) {
             } finally {
                 try {
