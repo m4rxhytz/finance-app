@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '7.1';
+const FALLBACK_VERSION = '7.2';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -139,6 +139,22 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '7.2.0',
+    title: 'Finance v7.2',
+    publishedAt: '',
+    summary: 'Guía interactiva ahora también en Presupuestos y animación de ayuda mucho más fluida.',
+    items: [
+      {
+        title: 'Guía interactiva en Presupuestos',
+        text: 'Al pulsar ? en Presupuestos (y dentro del planificador paso a paso) se oscurece la pantalla y se resalta cada opción con su explicación.',
+      },
+      {
+        title: 'Movimiento más fluido en la ayuda',
+        text: 'Rediseño completo de la transición del foco con animación acelerada por GPU a 60/120 fps, sin tirones al cambiar de paso ni al desplazar la pantalla.',
+      },
+    ],
+  },
   {
     version: '7.1.0',
     title: 'Finance v7.1',

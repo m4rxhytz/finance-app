@@ -49,6 +49,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finance v7.2** | `v7.2.0` | Guía interactiva paso a paso ahora también en *Presupuestos* (vista principal y planificador de 4 pasos) y animación del foco de ayuda completamente rediseñada con aceleración por GPU a 60/120 fps para un movimiento fluido y sin tirones. |
 | **Finance v7.1** | `v7.1.0` | Inicio mucho más fluido y rápido (carga modular bajo demanda, consultas escalonadas tras el desvanecimiento del logo y animación acelerada por GPU en Android), eliminación permanente de los datos de demostración y reinicio limpio único de los registros financieros locales conservando tu cuenta, perfil, PIN y preferencias. |
 | **Finance v7.0** | `v7.0.0` | Auditoría de seguridad y rendimiento: actualización crítica de Capacitor (`6.2.2+`, 0 vulnerabilidades en `npm audit`), bloqueo de respaldos sin cifrar del sistema, verificación de dominios HTTPS en el actualizador, logos bancarios optimizados (`-673 KB`), menor consumo de renderizados e índice en base de datos. |
 | **Finance v6.7** | `v6.7.0` | Notificaciones push instantáneas con Firebase Cloud Messaging (FCM) para recibir tasas (USD, EUR y USDT cada 6 horas), avisos importantes y nuevas actualizaciones incluso con la app cerrada. |

@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
@@ -16,11 +17,16 @@ import { useApp } from '@/components/AppProvider';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { confirmDialog, showToast } from '@/components/DialogHost';
 import { DonutChart } from '@/components/DonutChart';
-import { HelpSheet } from '@/components/HelpSheet';
+import type { SpotlightStep } from '@/components/SpotlightTour';
 import { db, generateId, getCurrentMonthKey } from '@/lib/db';
 import { formatMonthLabel, shiftMonthKey } from '@/lib/date-utils';
 import { convertAmount, formatCurrency } from '@/lib/rates';
 import type { Budget, BudgetPlan, Currency } from '@/types/finance';
+
+const SpotlightTour = dynamic(
+  () => import('@/components/SpotlightTour').then((m) => m.SpotlightTour),
+  { ssr: false }
+);
 
 const INCOME_PRESET_SOURCES = [
   'Salario',
@@ -29,17 +35,6 @@ const INCOME_PRESET_SOURCES = [
   'Remesas',
   'Bonos',
   'Otros',
-];
-
-const PRESUPUESTOS_HELP_ITEMS = [
-  {
-    heading: 'Planificador en 4 pasos',
-    text: 'Configura tu período (mensual o quincenal), define tus fuentes de ingreso esperadas, aparta un porcentaje o monto fijo de ahorro y asigna límites por categoría.',
-  },
-  {
-    heading: 'Seguimiento automático',
-    text: 'Cada egreso que registres durante el mes se compara en tiempo real contra los límites definidos en tu presupuesto.',
-  },
 ];
 
 export default function PresupuestosPage() {
@@ -293,6 +288,160 @@ export default function PresupuestosPage() {
     ].filter((s) => s.value > 0);
   }, [computedSavingsUsd, availableForExpensesUsd]);
 
+  const presupuestosTourSteps = useMemo<SpotlightStep[]>(() => {
+    if (wizardOpen) {
+      return [
+        {
+          target: 'wizard-period',
+          title: 'Período del presupuesto',
+          description:
+            'Elige si quieres organizar y reiniciar tu plan cada quincena o cada mes.',
+          padding: 6,
+          radius: 999,
+        },
+        {
+          target: 'wizard-start-day',
+          title: 'Día de inicio',
+          description:
+            'Define si tu presupuesto comienza el día 1 o el día 15 según tus fechas de cobro.',
+          padding: 6,
+          radius: 999,
+        },
+        {
+          target: 'wizard-income-type',
+          title: 'Tipo de ingresos',
+          description:
+            'Indica si recibes ingresos fijos o variables para ajustar tu planificación con mayor flexibilidad.',
+          padding: 6,
+          radius: 999,
+        },
+        {
+          target: 'wizard-currency',
+          title: 'Moneda de ingreso',
+          description:
+            'Escribe tus ingresos esperados en USD o en Bolívares; Finance convierte todo automáticamente a tasa BCV.',
+          padding: 6,
+          radius: 999,
+        },
+        {
+          target: 'wizard-sources',
+          title: 'Fuentes de ingreso',
+          description:
+            'Activa tus fuentes de ingreso (Salario, Freelance, Negocio, etc.) y coloca el monto estimado de cada una.',
+          padding: 8,
+          radius: 22,
+        },
+        {
+          target: 'wizard-savings',
+          title: 'Meta de ahorro',
+          description:
+            'Aparta un porcentaje o un monto fijo para ahorro antes de repartir tus gastos. La gráfica se actualiza en vivo.',
+          padding: 6,
+          radius: 24,
+        },
+        {
+          target: 'wizard-allocations',
+          title: 'Límites por categoría',
+          description:
+            'Asigna cuánto planeas gastar en cada categoría durante el período. Abajo ves cuánto llevas gastado en el mes.',
+          padding: 6,
+          radius: 24,
+        },
+        {
+          target: 'wizard-summary',
+          title: 'Resumen final',
+          description:
+            'Verifica tus ingresos esperados, meta de ahorro, monto asignado y tu margen libre antes de guardar el plan.',
+          padding: 6,
+          radius: 24,
+        },
+        {
+          target: 'wizard-next',
+          title: 'Continuar o confirmar',
+          description:
+            'Pulsa este botón para avanzar al siguiente paso o confirmar y guardar tu presupuesto.',
+          padding: 6,
+          radius: 999,
+        },
+      ];
+    }
+
+    return [
+      {
+        target: 'budget-month',
+        title: 'Selector de mes',
+        description:
+          'Navega entre meses anteriores o futuros para consultar o planificar cada presupuesto por separado.',
+        padding: 6,
+        radius: 999,
+      },
+      {
+        target: 'budget-plan-btn',
+        title: 'Editar o replanificar',
+        description:
+          'Abre el asistente guiado de 4 pasos para ajustar tu período, ingresos, meta de ahorro o límites por categoría.',
+        padding: 6,
+        radius: 999,
+      },
+      {
+        target: 'budget-empty-plan',
+        title: 'Comenzar a planificar',
+        description:
+          'Inicia el asistente de 4 pasos para definir tus ingresos esperados, tu meta de ahorro y tus límites de gasto.',
+        padding: 6,
+        radius: 999,
+      },
+      {
+        target: 'budget-empty-copy',
+        title: 'Copiar del mes anterior',
+        description:
+          'Ahorra tiempo duplicando el plan y los límites del mes pasado en un solo toque.',
+        padding: 8,
+        radius: 14,
+      },
+      {
+        target: 'budget-plan-summary',
+        title: 'Resumen de tu plan',
+        description:
+          'Muestra de un vistazo tus ingresos estimados, tu meta de ahorro y el total presupuestado para este mes.',
+        padding: 6,
+        radius: 22,
+      },
+      {
+        target: 'budget-progress',
+        title: 'Gastado vs planificado',
+        description:
+          'Compara en tiempo real todo lo que has gastado este mes contra el límite total que definiste.',
+        padding: 6,
+        radius: 22,
+      },
+      {
+        target: 'budget-categories',
+        title: 'Límites por categoría',
+        description:
+          'Controla cuánto llevas consumido en cada categoría. La barra cambia a rojo si superas el límite y puedes eliminar cualquiera.',
+        padding: 6,
+        radius: 22,
+      },
+      {
+        target: 'fab',
+        title: 'Botón de acción rápida (+)',
+        description:
+          'Registra rápidamente un nuevo egreso o ingreso para que tu presupuesto se actualice al instante.',
+        padding: 8,
+        radius: 999,
+      },
+      {
+        target: 'nav-tabs',
+        title: 'Barra de navegación',
+        description:
+          'Cambia entre Inicio, Presupuestos y el Menú con todas las herramientas de Finance.',
+        padding: 4,
+        radius: 18,
+      },
+    ];
+  }, [wizardOpen]);
+
   return (
     <div className="px-4 pt-3 space-y-5">
       <div className="flex justify-end">
@@ -306,7 +455,10 @@ export default function PresupuestosPage() {
         </button>
       </div>
 
-      <div className="rounded-full bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 px-4 py-3 flex items-center justify-between">
+      <div
+        data-tour="budget-month"
+        className="rounded-full bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 px-4 py-3 flex items-center justify-between"
+      >
         <button
           type="button"
           onClick={() => monthKey && setMonthKey(shiftMonthKey(monthKey, -1))}
@@ -331,6 +483,7 @@ export default function PresupuestosPage() {
         {(monthBudgets.length > 0 || monthPlan) && (
           <button
             type="button"
+            data-tour="budget-plan-btn"
             onClick={openWizard}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold"
           >
@@ -355,6 +508,7 @@ export default function PresupuestosPage() {
 
           <button
             type="button"
+            data-tour="budget-empty-plan"
             onClick={openWizard}
             className="px-7 py-3 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold transition"
           >
@@ -363,6 +517,7 @@ export default function PresupuestosPage() {
 
           <button
             type="button"
+            data-tour="budget-empty-copy"
             onClick={handleCopyPreviousMonth}
             className="text-sm font-medium text-slate-700 dark:text-zinc-200 underline underline-offset-4"
           >
@@ -372,7 +527,10 @@ export default function PresupuestosPage() {
       ) : (
         <div className="space-y-4">
           {monthPlan && (
-            <div className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-4 space-y-3">
+            <div
+              data-tour="budget-plan-summary"
+              className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-4 space-y-3"
+            >
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold capitalize text-[var(--acc-text)]">
                   Plan {monthPlan.period} · Inicio día {monthPlan.startDay}
@@ -413,7 +571,10 @@ export default function PresupuestosPage() {
           )}
 
           {monthBudgets.length > 0 && (
-            <div className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-5 space-y-3">
+            <div
+              data-tour="budget-progress"
+              className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-5 space-y-3"
+            >
               <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
                 <span>Gastado vs planificado</span>
                 <span className="font-bold text-slate-900 dark:text-white tabular-nums">
@@ -442,7 +603,7 @@ export default function PresupuestosPage() {
             </div>
           )}
 
-          <div className="space-y-3">
+          <div data-tour="budget-categories" className="space-y-3">
             {monthBudgets.map((b) => {
               const cat = categoryMap.get(b.categoryId);
               const budgetUsd = convertAmount(b.amount, b.currency, 'USD', rates, 'bcv');
@@ -547,6 +708,15 @@ export default function PresupuestosPage() {
                 />
               ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setHelpOpen(true)}
+              className="w-9 h-9 rounded-full border border-slate-300 dark:border-white/20 flex items-center justify-center text-slate-600 dark:text-zinc-200 shrink-0"
+              aria-label="Ayuda del planificador"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
           </header>
 
           {/* Step Body */}
@@ -562,7 +732,10 @@ export default function PresupuestosPage() {
                   </p>
                 </div>
 
-                <div className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 grid grid-cols-2">
+                <div
+                  data-tour="wizard-period"
+                  className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 grid grid-cols-2"
+                >
                   {(['quincenal', 'mensual'] as const).map((p) => (
                     <button
                       key={p}
@@ -583,7 +756,10 @@ export default function PresupuestosPage() {
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     DÍA DE INICIO
                   </label>
-                  <div className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 grid grid-cols-2">
+                  <div
+                    data-tour="wizard-start-day"
+                    className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 grid grid-cols-2"
+                  >
                     {(['1', '15'] as const).map((d) => (
                       <button
                         key={d}
@@ -608,7 +784,10 @@ export default function PresupuestosPage() {
                   <p className="text-sm text-slate-500 dark:text-zinc-400">
                     Si tus ingresos varían, puedes ajustarlos o saltar este paso
                   </p>
-                  <div className="pt-2 rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 grid grid-cols-2">
+                  <div
+                    data-tour="wizard-income-type"
+                    className="pt-2 rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 grid grid-cols-2"
+                  >
                     {(['fijos', 'variables'] as const).map((t) => (
                       <button
                         key={t}
@@ -643,7 +822,10 @@ export default function PresupuestosPage() {
                   <span className="text-xs font-bold uppercase text-slate-400">
                     MONEDA DE INGRESO
                   </span>
-                  <div className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 inline-flex">
+                  <div
+                    data-tour="wizard-currency"
+                    className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 inline-flex"
+                  >
                     {(['USD', 'VES'] as const).map((c) => (
                       <button
                         key={c}
@@ -661,6 +843,7 @@ export default function PresupuestosPage() {
                   </div>
                 </div>
 
+                <div data-tour="wizard-sources" className="space-y-4">
                 <div className="flex flex-wrap gap-2">
                   {INCOME_PRESET_SOURCES.map((src) => {
                     const active = src in selectedSources;
@@ -726,6 +909,7 @@ export default function PresupuestosPage() {
                     {formatCurrency(expectedIncomeUsd, 'USD')}
                   </span>
                 </div>
+                </div>
               </>
             )}
 
@@ -741,7 +925,10 @@ export default function PresupuestosPage() {
                 </div>
 
                 {/* Savings Goal + Live DonutChart */}
-                <div className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-4 space-y-4">
+                <div
+                  data-tour="wizard-savings"
+                  className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-4 space-y-4"
+                >
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-bold">Meta de ahorro</span>
                     <div className="rounded-full bg-slate-100 dark:bg-[#1D1D20] p-1 inline-flex">
@@ -804,7 +991,7 @@ export default function PresupuestosPage() {
                 </div>
 
                 {/* Expense Category Allocations */}
-                <div className="space-y-2">
+                <div data-tour="wizard-allocations" className="space-y-2">
                   <div className="flex items-center justify-between px-1 text-xs">
                     <span className="font-bold uppercase text-slate-400">
                       ASIGNAR A EGRESOS (USD)
@@ -868,7 +1055,10 @@ export default function PresupuestosPage() {
                   </p>
                 </div>
 
-                <div className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-5 space-y-3 text-sm">
+                <div
+                  data-tour="wizard-summary"
+                  className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-5 space-y-3 text-sm"
+                >
                   <div className="flex justify-between">
                     <span className="text-slate-500">Período</span>
                     <span className="font-bold capitalize">
@@ -949,6 +1139,7 @@ export default function PresupuestosPage() {
             {step < 4 ? (
               <button
                 type="button"
+                data-tour="wizard-next"
                 onClick={() => setStep((s) => (s + 1) as 2 | 3 | 4)}
                 className="w-full py-3.5 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold"
               >
@@ -961,6 +1152,7 @@ export default function PresupuestosPage() {
             ) : (
               <button
                 type="button"
+                data-tour="wizard-next"
                 disabled={savingPlan}
                 onClick={handleConfirmPlan}
                 className="w-full py-3.5 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold flex items-center justify-center gap-2"
@@ -973,12 +1165,13 @@ export default function PresupuestosPage() {
         </div>
       )}
 
-      <HelpSheet
-        open={helpOpen}
-        onClose={() => setHelpOpen(false)}
-        title="Ayuda de Presupuestos"
-        items={PRESUPUESTOS_HELP_ITEMS}
-      />
+      {helpOpen && (
+        <SpotlightTour
+          open={helpOpen}
+          onClose={() => setHelpOpen(false)}
+          steps={presupuestosTourSteps}
+        />
+      )}
     </div>
   );
 }
