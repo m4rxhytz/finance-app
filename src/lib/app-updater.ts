@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '7.5.2';
+const FALLBACK_VERSION = '7.6';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -139,6 +139,26 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '7.6.0',
+    title: 'Finance v7.6',
+    publishedAt: '',
+    summary: 'Notificación automática al resolver tus reportes, reportes vinculados a Cuenta y Nube y Perfil unificado.',
+    items: [
+      {
+        title: 'Notificación al resolver reportes',
+        text: 'Ahora recibirás un aviso cuando un error o sugerencia que enviaste quede resuelto, además de poder ver el estado de tus reportes.',
+      },
+      {
+        title: 'Reportes con Cuenta y Nube',
+        text: 'Para enviar reportes ahora es necesario iniciar sesión en Cuenta y Nube.',
+      },
+      {
+        title: 'Perfil unificado con Cuenta y Nube',
+        text: 'El acceso de Perfil ahora abre directamente Cuenta y Nube manteniendo tus campos de nombre y apellido en un solo lugar.',
+      },
+    ],
+  },
   {
     version: '7.5.2',
     title: 'Finance v7.5.2',

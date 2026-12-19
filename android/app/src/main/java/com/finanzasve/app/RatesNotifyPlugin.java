@@ -183,4 +183,20 @@ public class RatesNotifyPlugin extends Plugin {
             }
         }).start();
     }
+
+    @PluginMethod
+    public void setUserFcmTopic(PluginCall call) {
+        final String userId = call.getString("userId", "");
+        final Context ctx = getContext().getApplicationContext();
+        new Thread(() -> {
+            try {
+                RatesSyncHelper.syncUserFcmTopic(ctx, userId);
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Error al actualizar canal personal: " + e.getMessage(), e);
+            }
+        }).start();
+    }
 }

@@ -38,6 +38,7 @@ interface RatesNotifyNative {
     force?: boolean;
   }): Promise<{ notified: boolean }>;
   checkAdminMessagesNow(): Promise<{ notified: boolean }>;
+  setUserFcmTopic(opts: { userId: string }): Promise<{ ok: boolean }>;
 }
 
 const RatesNotify = registerPlugin<RatesNotifyNative>('RatesNotify');
@@ -114,5 +115,14 @@ export async function checkAdminMessagesNowNative(): Promise<boolean> {
     return Boolean(res?.notified);
   } catch {
     return false;
+  }
+}
+
+export async function setNativeUserTopic(userId: string | null): Promise<void> {
+  if (!isAndroidNative()) return;
+  try {
+    await RatesNotify.setUserFcmTopic({ userId: userId || '' });
+  } catch {
+    // Ignore on unsupported environments
   }
 }

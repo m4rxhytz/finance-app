@@ -33,6 +33,7 @@ import {
   configureNativeRatesSync,
   getNativeCachedRates,
   notifyAdminMessageNative,
+  setNativeUserTopic,
 } from '@/lib/rates-sync-native';
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -706,12 +707,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         import('@/lib/cloud-service'),
         import('@/lib/app-updater'),
       ]);
-      const [anns, notifs, installed] = await Promise.all([
+      const [anns, notifs, userNotifs, installed] = await Promise.all([
         cloudMod.fetchActiveAnnouncements(),
         cloudMod.fetchActiveAdminNotifications(),
+        cloudMod.fetchUnreadUserNotifications(),
         updaterMod.getInstalledAppVersion(),
       ]);
-      const curVer = (installed.versionName || '7.5').replace(/^v/i, '');
+      const curVer = (installed.versionName || '7.6').replace(/^v/i, '');
       const matchesVersion = (maxVer?: string) => {
         const cleanMax = (maxVer || '').trim().replace(/^v/i, '');
         if (!cleanMax) return true;
@@ -737,10 +739,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
           force: false,
         });
       }
+      for (const un of [...userNotifs].reverse()) {
+        await notifyAdminMessageNative({
+          id: `user-${un.id}`,
+          title: un.title,
+          body: un.body,
+          force: true,
+        });
+        showToast(`${un.title} ${un.body}`, 'success', 5500);
+        await cloudMod.markUserNotificationRead(un.id);
+      }
     } catch {
       // Keep running offline
     }
   }, []);
+
+  useEffect(() => {
+    if (!coreReady) return;
+    setNativeUserTopic(cloudUser?.id ?? null);
+  }, [coreReady, cloudUser?.id]);
 
   useEffect(() => {
     if (!coreReady) return;

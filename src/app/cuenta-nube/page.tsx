@@ -30,18 +30,24 @@ import {
   signInCloud,
   signOutCloud,
   signUpCloud,
+  syncUserProfileHeartbeat,
   uploadEncryptedCloudBackup,
   type CloudBackupMeta,
 } from '@/lib/cloud-service';
 
 export default function CuentaNubePage() {
   const router = useRouter();
-  const { cloudUser, isCloudAdmin, settings, refreshCloudSession } = useApp();
+  const { cloudUser, isCloudAdmin, settings, updateSettings, refreshCloudSession } = useApp();
 
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState(settings.userName || 'Finance');
+  const [firstName, setFirstName] = useState(settings.userName || 'Finance');
+  const [lastName, setLastName] = useState(settings.userLastName || '');
+  const [savingName, setSavingName] = useState(false);
+  const [displayName, setDisplayName] = useState(
+    [settings.userName, settings.userLastName].filter(Boolean).join(' ') || 'Finance'
+  );
   const [authBusy, setAuthBusy] = useState(false);
   const [authMsg, setAuthMsg] = useState('');
   const [authError, setAuthError] = useState('');
@@ -61,6 +67,14 @@ export default function CuentaNubePage() {
   const configured = isCloudConfigured();
 
   useEffect(() => {
+    setFirstName(settings.userName || 'Finance');
+    setLastName(settings.userLastName || '');
+    setDisplayName(
+      [settings.userName, settings.userLastName].filter(Boolean).join(' ') || 'Finance'
+    );
+  }, [settings.userName, settings.userLastName]);
+
+  useEffect(() => {
     if (!cloudUser) {
       setBackupMeta({ exists: false });
       return;
@@ -69,6 +83,34 @@ export default function CuentaNubePage() {
       .then(setBackupMeta)
       .catch(() => setBackupMeta({ exists: false }));
   }, [cloudUser]);
+
+  const handleSaveName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanFirst = firstName.trim() || 'Finance';
+    const cleanLast = lastName.trim();
+    const initials =
+      `${cleanFirst[0] || ''}${cleanLast[0] || ''}`.toUpperCase() ||
+      cleanFirst.slice(0, 1).toUpperCase() ||
+      'F';
+    setSavingName(true);
+    try {
+      await updateSettings({
+        userName: cleanFirst,
+        userLastName: cleanLast,
+        userInitials: initials,
+      });
+      if (cloudUser) {
+        const installed = await getInstalledAppVersion();
+        const full = [cleanFirst, cleanLast].filter(Boolean).join(' ');
+        await syncUserProfileHeartbeat(full, installed.versionName || '7.6');
+      }
+      showToast('Nombre y apellido guardados', 'success');
+    } catch {
+      showToast('No se pudo guardar tu nombre.', 'error');
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -263,6 +305,51 @@ export default function CuentaNubePage() {
         <h1 className="text-lg font-extrabold text-slate-900">Cuenta y Nube</h1>
         <div className="w-10" />
       </header>
+
+      {/* Datos personales: Nombre y apellido */}
+      <form
+        onSubmit={handleSaveName}
+        className="rounded-[24px] bg-white border border-slate-200/80 p-4 space-y-3"
+      >
+        <div className="text-xs font-extrabold uppercase tracking-wide text-slate-500">
+          Nombre y apellido
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 mb-1">
+              Nombre
+            </label>
+            <input
+              type="text"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              placeholder="Tu nombre"
+              maxLength={40}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 mb-1">
+              Apellido
+            </label>
+            <input
+              type="text"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              placeholder="Tu apellido"
+              maxLength={40}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900"
+            />
+          </div>
+        </div>
+        <button
+          type="submit"
+          disabled={savingName}
+          className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold disabled:opacity-60"
+        >
+          {savingName ? 'Guardando...' : 'Guardar nombre y apellido'}
+        </button>
+      </form>
 
       {!cloudUser && (
         <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 flex items-start gap-3">

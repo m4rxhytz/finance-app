@@ -42,6 +42,7 @@ public final class RatesSyncHelper {
     public static final String KEY_LAST_NOTIFIED_UPDATE = "last_notified_update_version";
     public static final String KEY_LAST_NOTIFIED_ANNOUNCEMENT = "last_notified_announcement_id";
     public static final String KEY_NOTIFIED_ADMIN_IDS = "notified_admin_push_ids";
+    public static final String KEY_USER_FCM_TOPIC = "user_fcm_topic";
     public static final int NOTIFICATION_ID = 3001;
     public static final int UPDATE_NOTIFICATION_ID = 3002;
     public static final int ANNOUNCEMENT_NOTIFICATION_ID = 3003;
@@ -218,12 +219,48 @@ public final class RatesSyncHelper {
             boolean enabled = areNotificationsEnabled(appCtx);
             com.google.firebase.messaging.FirebaseMessaging fm =
                 com.google.firebase.messaging.FirebaseMessaging.getInstance();
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String userTopic = prefs.getString(KEY_USER_FCM_TOPIC, "");
             if (enabled) {
                 fm.subscribeToTopic("finance_all");
                 fm.subscribeToTopic("finance_rates");
+                if (userTopic != null && !userTopic.isEmpty()) {
+                    fm.subscribeToTopic(userTopic);
+                }
             } else {
                 fm.unsubscribeFromTopic("finance_all");
                 fm.unsubscribeFromTopic("finance_rates");
+                if (userTopic != null && !userTopic.isEmpty()) {
+                    fm.unsubscribeFromTopic(userTopic);
+                }
+            }
+        } catch (Exception ignored) {
+            // Safe fallback if Play Services unavailable
+        }
+    }
+
+    public static void syncUserFcmTopic(Context ctx, String userId) {
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            String cleanId = userId == null ? "" : userId.trim().toLowerCase(Locale.US);
+            if (!cleanId.matches("^[a-f0-9-]{36}$")) {
+                cleanId = "";
+            }
+            String nextTopic = cleanId.isEmpty() ? "" : ("finance_u_" + cleanId);
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String prevTopic = prefs.getString(KEY_USER_FCM_TOPIC, "");
+            if (prevTopic == null) prevTopic = "";
+
+            com.google.firebase.messaging.FirebaseMessaging fm =
+                com.google.firebase.messaging.FirebaseMessaging.getInstance();
+            if (!prevTopic.isEmpty() && !prevTopic.equals(nextTopic)) {
+                fm.unsubscribeFromTopic(prevTopic);
+            }
+            if (!nextTopic.isEmpty() && areNotificationsEnabled(appCtx)) {
+                fm.subscribeToTopic(nextTopic);
+            }
+            if (!prevTopic.equals(nextTopic)) {
+                prefs.edit().putString(KEY_USER_FCM_TOPIC, nextTopic).apply();
             }
         } catch (Exception ignored) {
             // Safe fallback if Play Services unavailable

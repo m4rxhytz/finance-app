@@ -113,6 +113,7 @@ function AjustesContent() {
     openBankScan,
     canInstallPwa,
     installPwa,
+    cloudUser,
   } = useApp();
 
   const [search, setSearch] = useState('');
@@ -134,6 +135,9 @@ function AjustesContent() {
   const [fbMessage, setFbMessage] = useState('');
   const [fbContact, setFbContact] = useState('');
   const [fbSending, setFbSending] = useState(false);
+  const [myReports, setMyReports] = useState<
+    Array<{ id: string; title: string; status: string; kind: string; created_at: string }>
+  >([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -147,8 +151,11 @@ function AjustesContent() {
 
   useEffect(() => {
     const sec = searchParams.get('section');
+    if (sec === 'perfil') {
+      router.replace('/cuenta-nube');
+      return;
+    }
     if (
-      sec === 'perfil' ||
       sec === 'respaldos' ||
       sec === 'seguridad' ||
       sec === 'apariencia' ||
@@ -156,7 +163,15 @@ function AjustesContent() {
     ) {
       setActiveSection(sec);
     }
-  }, [searchParams]);
+  }, [searchParams, router]);
+
+  useEffect(() => {
+    if (activeSection !== 'reportar' || !cloudUser) return;
+    import('@/lib/cloud-service')
+      .then((m) => m.listMyFeedback())
+      .then((list) => setMyReports(list))
+      .catch(() => undefined);
+  }, [activeSection, cloudUser]);
 
   const q = search.trim().toLowerCase();
   const matches = (keywords: string) => !q || keywords.toLowerCase().includes(q);
@@ -276,8 +291,10 @@ function AjustesContent() {
       setFbMessage('');
       setFbContact('');
       setFbKind('bug');
+      const updatedMine = await cloudMod.listMyFeedback();
+      setMyReports(updatedMine);
       setActiveSection(null);
-      showToast('¡Gracias! Recibimos tu reporte o sugerencia.', 'success');
+      showToast('¡Gracias! Te avisaremos cuando tu reporte esté resuelto.', 'success');
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : 'No se pudo enviar. Revisa tu conexión.',
@@ -333,27 +350,28 @@ function AjustesContent() {
         Configuración
       </h1>
 
-      {/* Group 1: Perfil & Seguridad */}
-      {(matches('perfil nombre apellido correo drive') ||
+      {/* Group 1: Cuenta y Nube & Seguridad */}
+      {(matches('perfil cuenta nube nombre apellido correo respaldo sesion') ||
         matches('seguridad pin ocultar saldos')) && (
         <div className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
-          {matches('perfil nombre apellido correo drive') && (
-            <button
-              type="button"
-              onClick={() => setActiveSection('perfil')}
+          {matches('perfil cuenta nube nombre apellido correo respaldo sesion') && (
+            <Link
+              href="/cuenta-nube"
               className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-white/5 transition"
             >
-              <div className="flex items-center gap-3.5">
-                <User className="w-5 h-5 text-slate-700 dark:text-zinc-200" />
-                <div>
-                  <div className="text-sm font-bold">Perfil</div>
-                  <div className="text-xs text-slate-500 dark:text-zinc-400">
-                    Tu nombre, apellido, correo y respaldo
+              <div className="flex items-center gap-3.5 min-w-0">
+                <Cloud className="w-5 h-5 text-[var(--acc-text)] shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold">Cuenta y Nube</div>
+                  <div className="text-xs text-slate-500 dark:text-zinc-400 truncate">
+                    {cloudUser
+                      ? cloudUser.email
+                      : 'Nombre, apellido, sesión y respaldo cifrado'}
                   </div>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </button>
+              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+            </Link>
           )}
 
           {matches('seguridad pin ocultar saldos') && (
@@ -523,24 +541,6 @@ function AjustesContent() {
             </button>
           )}
 
-          {matches('cuenta nube cifrado respaldo supabase sesion admin') && (
-            <Link
-              href="/cuenta-nube"
-              className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-white/5 transition"
-            >
-              <div className="flex items-center gap-3.5">
-                <Cloud className="w-5 h-5 text-[var(--acc-text)]" />
-                <div>
-                  <div className="text-sm font-bold">Cuenta y Nube (Cifrado)</div>
-                  <div className="text-xs text-slate-500 dark:text-zinc-400">
-                    Respaldo AES-256 opcional en la nube
-                  </div>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </Link>
-          )}
-
           {matches('respaldos json csv backup') && (
             <button
               type="button"
@@ -664,7 +664,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finance v7.5.2 · Nube Cifrada
+        Finance v7.6 · Nube Cifrada
       </div>
 
       {/* Focused Sub-Panel Modal */}
@@ -1131,7 +1131,32 @@ function AjustesContent() {
               </div>
             )}
 
-            {activeSection === 'reportar' && (
+            {activeSection === 'reportar' && !cloudUser && (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 text-center space-y-3">
+                <span className="w-11 h-11 rounded-2xl bg-white border border-slate-200 text-[var(--acc-text)] flex items-center justify-center mx-auto">
+                  <Cloud className="w-5 h-5" />
+                </span>
+                <div className="space-y-1">
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Cuenta y Nube requerida
+                  </h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Para enviar un reporte o sugerencia necesitas iniciar sesión en{' '}
+                    <strong>Cuenta y Nube</strong>. Así podremos avisarte cuando esté resuelto.
+                  </p>
+                </div>
+                <Link
+                  href="/cuenta-nube"
+                  onClick={() => setActiveSection(null)}
+                  className="inline-block w-full py-2.5 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold"
+                >
+                  Ir a Cuenta y Nube
+                </Link>
+              </div>
+            )}
+
+            {activeSection === 'reportar' && cloudUser && (
+              <div className="space-y-4">
               <form onSubmit={handleSubmitFeedback} className="space-y-3">
                 <div className="rounded-2xl bg-slate-50 border border-slate-200 p-1 grid grid-cols-3 gap-1">
                   {[
@@ -1198,6 +1223,47 @@ function AjustesContent() {
                   {fbSending ? 'Enviando...' : 'Enviar reporte'}
                 </button>
               </form>
+
+              {myReports.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-slate-100">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wide text-slate-400">
+                    Tus reportes enviados
+                  </div>
+                  <div className="space-y-2">
+                    {myReports.slice(0, 5).map((r) => (
+                      <div
+                        key={r.id}
+                        className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 truncate">
+                            {r.title}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {new Date(r.created_at).toLocaleDateString('es-VE')}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            r.status === 'resolved'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : r.status === 'in_progress'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : 'bg-slate-200/70 text-slate-600'
+                          }`}
+                        >
+                          {r.status === 'resolved'
+                            ? 'Resuelto'
+                            : r.status === 'in_progress'
+                            ? 'En revisión'
+                            : 'Pendiente'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              </div>
             )}
 
             {activeSection === 'sobre_mi' && (

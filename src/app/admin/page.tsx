@@ -789,9 +789,22 @@ export default function AdminPage() {
                         key={st.id}
                         type="button"
                         onClick={async () => {
-                          await updateUserFeedbackAdmin(fb.id, {
-                            status: st.id as 'pending' | 'in_progress' | 'resolved',
-                          });
+                          const nextStatus = st.id as 'pending' | 'in_progress' | 'resolved';
+                          const res = await updateUserFeedbackAdmin(
+                            fb.id,
+                            { status: nextStatus },
+                            {
+                              userId: fb.user_id,
+                              title: fb.title,
+                              prevStatus: fb.status,
+                            }
+                          );
+                          if (res.notified) {
+                            showToast(
+                              'Reporte resuelto y notificación enviada al usuario',
+                              'success'
+                            );
+                          }
                           await loadAll();
                         }}
                         className={`py-1.5 rounded-lg text-[10px] font-bold border ${

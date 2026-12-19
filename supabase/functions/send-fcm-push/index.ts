@@ -325,5 +325,26 @@ Deno.serve(async (req: Request) => {
     return jsonResp({ ok: res.ok, type: "update", status: res.status }, res.ok ? 200 : 502);
   }
 
+  if (type === "user") {
+    if (!authorizedAdmin) {
+      return jsonResp({ error: "Forbidden" }, 403);
+    }
+    const userId = String(body.userId || "").trim().toLowerCase();
+    const id = String(body.id || `user-${Date.now()}`).trim();
+    const title = String(body.title || "").trim();
+    const message = String(body.body || "").trim();
+    if (!/^[a-f0-9-]{36}$/.test(userId) || !title || !message) {
+      return jsonResp({ error: "Invalid userId, title or body" }, 400);
+    }
+    const token = await getGoogleAccessToken(sa);
+    const res = await sendFcmTopicMessage(sa, token, `finance_u_${userId}`, {
+      type: "admin",
+      id,
+      title,
+      body: message,
+    });
+    return jsonResp({ ok: res.ok, type: "user", status: res.status }, res.ok ? 200 : 502);
+  }
+
   return jsonResp({ error: "Unsupported push type" }, 400);
 });

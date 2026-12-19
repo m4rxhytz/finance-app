@@ -90,6 +90,7 @@ export interface RemoteConfigRecord {
 
 export interface UserFeedbackRecord {
   id: string;
+  user_id?: string | null;
   kind: 'bug' | 'suggestion' | 'other';
   title: string;
   message: string;
@@ -101,6 +102,17 @@ export interface UserFeedbackRecord {
   admin_note: string;
   created_at: string;
   resolved_at: string | null;
+}
+
+export interface UserNotificationRecord {
+  id: string;
+  user_id: string;
+  feedback_id: string | null;
+  title: string;
+  body: string;
+  kind: string;
+  read_at: string | null;
+  created_at: string;
 }
 
 const REMOTE_CONFIG_CACHE_KEY = 'finance_remote_config_cache';
@@ -197,12 +209,9 @@ export async function submitUserFeedback(input: {
   const cleanMsg = input.message.trim();
   if (cleanTitle.length < 2) throw new Error('Escribe un título breve (mínimo 2 caracteres).');
   if (cleanMsg.length < 5) throw new Error('Describe un poco más el error o sugerencia.');
-  let userId: string | null = null;
-  try {
-    const { data } = await sb.auth.getUser();
-    userId = data.user?.id ?? null;
-  } catch {
-    userId = null;
+  const { data: userData } = await sb.auth.getUser();
+  if (!userData.user) {
+    throw new Error('Debes iniciar sesión en Cuenta y Nube para enviar un reporte.');
   }
   const platform = Capacitor.isNativePlatform() ? Capacitor.getPlatform() : 'web';
   const deviceInfo =
@@ -217,9 +226,63 @@ export async function submitUserFeedback(input: {
     device_info: deviceInfo,
     status: 'pending',
     admin_note: '',
-    user_id: userId,
+    user_id: userData.user.id,
   });
   if (error) throw new Error(error.message);
+}
+
+export async function listMyFeedback(): Promise<UserFeedbackRecord[]> {
+  const sb = getSupabaseClient();
+  if (!sb) return [];
+  try {
+    const { data: userData } = await sb.auth.getUser();
+    if (!userData.user) return [];
+    const { data, error } = await sb
+      .from('user_feedback')
+      .select(
+        'id, user_id, kind, title, message, contact, app_version, platform, device_info, status, admin_note, created_at, resolved_at'
+      )
+      .eq('user_id', userData.user.id)
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (error || !Array.isArray(data)) return [];
+    return data as UserFeedbackRecord[];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchUnreadUserNotifications(): Promise<UserNotificationRecord[]> {
+  const sb = getSupabaseClient();
+  if (!sb) return [];
+  try {
+    const { data: userData } = await sb.auth.getUser();
+    if (!userData.user) return [];
+    const { data, error } = await sb
+      .from('user_notifications')
+      .select('id, user_id, feedback_id, title, body, kind, read_at, created_at')
+      .eq('user_id', userData.user.id)
+      .is('read_at', null)
+      .order('created_at', { ascending: false })
+      .limit(10);
+    if (error || !Array.isArray(data)) return [];
+    return data as UserNotificationRecord[];
+  } catch {
+    return [];
+  }
+}
+
+export async function markUserNotificationRead(id: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) return;
+  try {
+    await sb
+      .from('user_notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', id);
+  } catch {
+    // ignore
+  }
 }
 
 export async function listUserFeedbackAdmin(): Promise<UserFeedbackRecord[]> {
@@ -228,7 +291,7 @@ export async function listUserFeedbackAdmin(): Promise<UserFeedbackRecord[]> {
   const { data, error } = await sb
     .from('user_feedback')
     .select(
-      'id, kind, title, message, contact, app_version, platform, device_info, status, admin_note, created_at, resolved_at'
+      'id, user_id, kind, title, message, contact, app_version, platform, device_info, status, admin_note, created_at, resolved_at'
     )
     .order('created_at', { ascending: false })
     .limit(60);
@@ -238,8 +301,9 @@ export async function listUserFeedbackAdmin(): Promise<UserFeedbackRecord[]> {
 
 export async function updateUserFeedbackAdmin(
   id: string,
-  patch: { status?: 'pending' | 'in_progress' | 'resolved'; admin_note?: string }
-): Promise<void> {
+  patch: { status?: 'pending' | 'in_progress' | 'resolved'; admin_note?: string },
+  meta?: { userId?: string | null; title?: string; prevStatus?: string }
+): Promise<{ notified: boolean }> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Nube no configurada.');
   const body: Record<string, unknown> = { ...patch };
@@ -250,6 +314,46 @@ export async function updateUserFeedbackAdmin(
   }
   const { error } = await sb.from('user_feedback').update(body).eq('id', id);
   if (error) throw new Error(error.message);
+
+  let notified = false;
+  if (
+    patch.status === 'resolved' &&
+    meta?.prevStatus !== 'resolved' &&
+    meta?.userId
+  ) {
+    const title = '¡Tu reporte está listo!';
+    const message = meta.title
+      ? `Ya resolvimos tu reporte "${meta.title}". Gracias por ayudarnos a mejorar Finance.`
+      : 'Ya resolvimos el reporte que enviaste. Gracias por ayudarnos a mejorar Finance.';
+    const { data: inserted } = await sb
+      .from('user_notifications')
+      .insert({
+        user_id: meta.userId,
+        feedback_id: id,
+        title,
+        body: message,
+        kind: 'feedback_resolved',
+      })
+      .select('id')
+      .single();
+    if (inserted?.id) {
+      notified = true;
+      try {
+        await sb.functions.invoke('send-fcm-push', {
+          body: {
+            type: 'user',
+            userId: meta.userId,
+            id: inserted.id,
+            title,
+            body: message,
+          },
+        });
+      } catch {
+        // Non-fatal: in-app/resume notification already queued in user_notifications
+      }
+    }
+  }
+  return { notified };
 }
 
 export async function deleteUserFeedbackAdmin(id: string): Promise<void> {

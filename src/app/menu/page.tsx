@@ -280,16 +280,16 @@ export default function MenuPage() {
         </Link>
 
         <Link
-          href="/ajustes?section=perfil"
+          href="/cuenta-nube"
           className="rounded-[20px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-4 space-y-2 hover:border-[var(--acc-border)] transition"
         >
-          <User className="w-5 h-5 text-slate-700 dark:text-zinc-200" />
-          <div>
+          <Cloud className="w-5 h-5 text-[var(--acc-text)]" />
+          <div className="min-w-0">
             <div className="text-sm font-bold text-slate-900 dark:text-white">
-              Mi perfil
+              Cuenta y Nube
             </div>
-            <div className="text-xs text-slate-500 dark:text-zinc-400">
-              Tus datos personales
+            <div className="text-xs text-slate-500 dark:text-zinc-400 truncate">
+              {cloudUser ? cloudUser.email : 'Nombre, sesión y respaldo'}
             </div>
           </div>
         </Link>
@@ -297,26 +297,6 @@ export default function MenuPage() {
 
       {/* Actualizaciones automáticas (in-app) */}
       <div className="space-y-2.5">
-        <Link
-          href="/cuenta-nube"
-          className="w-full rounded-[22px] bg-white border border-slate-200/80 p-3.5 flex items-center justify-between gap-3 hover:border-[var(--acc-border)] transition"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-              <Cloud className="w-5 h-5" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-slate-900">Cuenta y Nube</div>
-              <div className="text-xs text-slate-500 truncate">
-                {cloudUser
-                  ? cloudUser.email
-                  : 'Opcional · Respaldo cifrado AES-256'}
-              </div>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-        </Link>
-
         {isCloudAdmin && (
           <Link
             href="/admin"
