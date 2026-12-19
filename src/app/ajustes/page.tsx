@@ -21,12 +21,14 @@ import {
   LayoutGrid,
   Loader2,
   MessageSquarePlus,
+  Moon,
   Palette,
   RotateCcw,
   Search,
   Shield,
   Smartphone,
   Sparkles,
+  Sun,
   Upload,
   User,
   X,
@@ -402,7 +404,7 @@ function AjustesContent() {
         matches('notificaciones recordatorios') ||
         matches('uso limites cuentas movimientos')) && (
         <div className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
-          {matches('apariencia paleta colores moneda tasa') && (
+          {matches('apariencia tema claro oscuro paleta colores moneda tasa') && (
             <button
               type="button"
               onClick={() => setActiveSection('apariencia')}
@@ -413,7 +415,7 @@ function AjustesContent() {
                 <div>
                   <div className="text-sm font-bold">Apariencia</div>
                   <div className="text-xs text-slate-500 dark:text-zinc-400">
-                    Paleta de colores, moneda y tasa
+                    {settings.theme === 'dark' ? 'Tema oscuro (muestra)' : 'Tema claro'} · Paleta, moneda y tasa
                   </div>
                 </div>
               </div>
@@ -664,7 +666,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finance v7.6 · Nube Cifrada
+        Finance v7.7 · Nube Cifrada
       </div>
 
       {/* Focused Sub-Panel Modal */}
@@ -675,10 +677,10 @@ function AjustesContent() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="fin-sheet-in w-full sm:max-w-md bg-white border border-slate-200/80 rounded-t-[28px] sm:rounded-[28px] px-5 pt-3 space-y-4 max-h-[85vh] overflow-y-auto shadow-2xl"
+            className="fin-sheet-in w-full sm:max-w-md bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 rounded-t-[28px] sm:rounded-[28px] px-5 pt-3 space-y-4 max-h-[85vh] overflow-y-auto shadow-2xl"
             style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
           >
-            <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto sm:hidden" />
+            <div className="w-10 h-1.5 rounded-full bg-slate-200 dark:bg-white/15 mx-auto sm:hidden" />
             <div className="flex items-center justify-between">
               <h2 className="text-base font-extrabold">
                 {activeSection === 'perfil'
@@ -835,6 +837,61 @@ function AjustesContent() {
 
             {activeSection === 'apariencia' && (
               <div className="space-y-4">
+                {/* Selector de Tema (2 pestañas: Claro predeterminado / Oscuro muestra) */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Modo de tema
+                    </label>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-[10px] font-bold text-slate-500 dark:text-zinc-300">
+                      Primera muestra
+                    </span>
+                  </div>
+                  <div
+                    role="tablist"
+                    aria-label="Seleccionar tema"
+                    className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-slate-100 dark:bg-[#1D1D20] border border-slate-200/70 dark:border-white/10"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={(settings.theme || 'light') !== 'dark'}
+                      onClick={async () => {
+                        await updateSettings({ theme: 'light' });
+                        showToast('Tema claro activado', 'success', 1600);
+                      }}
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition ${
+                        (settings.theme || 'light') !== 'dark'
+                          ? 'bg-white dark:bg-[#27272A] text-slate-900 dark:text-white shadow-sm'
+                          : 'text-slate-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      <Sun className="w-4 h-4" />
+                      <span>Tema claro</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={settings.theme === 'dark'}
+                      onClick={async () => {
+                        await updateSettings({ theme: 'dark' });
+                        showToast('Tema oscuro activado (muestra)', 'success', 1800);
+                      }}
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold transition ${
+                        settings.theme === 'dark'
+                          ? 'bg-white dark:bg-[#27272A] text-slate-900 dark:text-white shadow-sm'
+                          : 'text-slate-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      <Moon className="w-4 h-4" />
+                      <span>Tema oscuro</span>
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-slate-400 dark:text-zinc-400 leading-snug">
+                    El tema claro queda por defecto al instalar. El tema oscuro está en primera muestra y seguirá puliéndose.
+                  </p>
+                </div>
+
                 {/* Preset Color Palettes */}
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">

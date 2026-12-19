@@ -134,7 +134,7 @@ export function BankAvatar({
     return (
       <div
         className={`${boxCls} overflow-hidden flex items-center justify-center shrink-0 border border-black/5 dark:border-white/10 ${
-          isWide ? 'bg-[#6D1ED4]' : 'bg-white'
+          isWide ? 'bg-[#6D1ED4]' : 'bg-white dark:bg-white'
         }`}
       >
         <img

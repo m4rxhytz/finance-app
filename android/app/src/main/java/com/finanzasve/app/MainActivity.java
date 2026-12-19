@@ -29,14 +29,54 @@ import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private static final String KEY_UI_THEME = "finance_ui_theme";
     private View splashOverlay;
     private ImageView splashLogoView;
     private boolean splashHidden = false;
+
+    private boolean isSavedDarkTheme() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(RatesSyncHelper.PREFS_NAME, MODE_PRIVATE);
+            return "dark".equals(prefs.getString(KEY_UI_THEME, "light"));
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void applySystemBars(boolean isDark) {
+        try {
+            if (getWindow() == null) return;
+            int bg = Color.parseColor(isDark ? "#0E0E10" : "#F5F5F7");
+            getWindow().setStatusBarColor(bg);
+            getWindow().setNavigationBarColor(bg);
+            View decor = getWindow().getDecorView();
+            WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(getWindow(), decor);
+            if (controller != null) {
+                controller.setAppearanceLightStatusBars(!isDark);
+                controller.setAppearanceLightNavigationBars(!isDark);
+            }
+        } catch (Exception ignored) {}
+    }
 
     private class SplashJsBridge {
         @JavascriptInterface
         public void hide() {
             runOnUiThread(MainActivity.this::hideSplashOverlay);
+        }
+    }
+
+    private class ThemeJsBridge {
+        @JavascriptInterface
+        public void setTheme(String theme) {
+            final boolean isDark = "dark".equals(theme);
+            try {
+                getSharedPreferences(RatesSyncHelper.PREFS_NAME, MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_UI_THEME, isDark ? "dark" : "light")
+                    .apply();
+            } catch (Exception ignored) {}
+            runOnUiThread(() -> applySystemBars(isDark));
         }
     }
 
@@ -84,28 +124,20 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RatesNotifyPlugin.class);
         super.onCreate(savedInstanceState);
 
-        // Defensively hide any native ActionBar & enforce crisp dark system bar icons on #F5F5F7
+        final boolean initialDark = isSavedDarkTheme();
+
+        // Defensively hide any native ActionBar & match system bar colors/icons to saved theme (default: light)
         try {
             if (getSupportActionBar() != null) getSupportActionBar().hide();
             if (getActionBar() != null) getActionBar().hide();
-            if (getWindow() != null) {
-                getWindow().setStatusBarColor(Color.parseColor("#F5F5F7"));
-                getWindow().setNavigationBarColor(Color.parseColor("#F5F5F7"));
-                View decor = getWindow().getDecorView();
-                WindowInsetsControllerCompat controller =
-                    WindowCompat.getInsetsController(getWindow(), decor);
-                if (controller != null) {
-                    controller.setAppearanceLightStatusBars(true);
-                    controller.setAppearanceLightNavigationBars(true);
-                }
-            }
+            applySystemBars(initialDark);
         } catch (Exception ignored) {}
 
         try {
             ViewGroup content = findViewById(android.R.id.content);
             if (content != null) {
                 FrameLayout overlay = new FrameLayout(this);
-                overlay.setBackgroundColor(Color.parseColor("#F5F5F7"));
+                overlay.setBackgroundColor(Color.parseColor(initialDark ? "#0E0E10" : "#F5F5F7"));
                 overlay.setClickable(true);
                 overlay.setFocusable(true);
 
@@ -178,6 +210,7 @@ public class MainActivity extends BridgeActivity {
                 webView.getSettings().setSavePassword(false);
                 webView.getSettings().setGeolocationEnabled(false);
                 webView.addJavascriptInterface(new SplashJsBridge(), "FinanceSplash");
+                webView.addJavascriptInterface(new ThemeJsBridge(), "FinanceTheme");
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     webView.setForceDarkAllowed(false);
                 }

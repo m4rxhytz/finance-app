@@ -10,7 +10,7 @@
 /* ===== Paletas de Color (Base: Grafito y Carbón) ===== */
 :root,
 [data-palette="graphite"] {
-  color-scheme: light only;
+  color-scheme: light;
   --acc-primary: #18181B;
   --acc-on-primary: #FAFAFA;
   --acc-strong: #27272A;
@@ -129,7 +129,106 @@ html.dark[data-palette="purple"] {
 
 html,
 body {
-  color-scheme: light only;
+  color-scheme: light;
+}
+
+html.dark,
+html.dark body {
+  color-scheme: dark;
+  background-color: #0E0E10;
+  color: #F4F4F5;
+}
+
+@layer utilities {
+  /* Primera muestra de Tema Oscuro: cobertura automática para vistas sin dark:* explícito */
+  html.dark .bg-\[\#F5F5F7\]:not([class*="dark:bg-"]) {
+    background-color: #0E0E10;
+  }
+  html.dark .bg-white:not([class*="dark:bg-"]) {
+    background-color: #141416;
+  }
+  html.dark .bg-white\/90:not([class*="dark:bg-"]),
+  html.dark .bg-white\/85:not([class*="dark:bg-"]),
+  html.dark .bg-white\/80:not([class*="dark:bg-"]) {
+    background-color: rgba(24, 24, 27, 0.9);
+  }
+  html.dark .bg-slate-50:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/70:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/80:not([class*="dark:bg-"]) {
+    background-color: #1A1A1E;
+  }
+  html.dark .bg-slate-100:not([class*="dark:bg-"]),
+  html.dark .bg-slate-100\/80:not([class*="dark:bg-"]) {
+    background-color: #202024;
+  }
+  html.dark .bg-slate-200:not([class*="dark:bg-"]) {
+    background-color: #27272A;
+  }
+  html.dark .bg-emerald-50:not([class*="dark:bg-"]) {
+    background-color: rgba(16, 185, 129, 0.14);
+  }
+  html.dark .bg-rose-50:not([class*="dark:bg-"]) {
+    background-color: rgba(244, 63, 94, 0.14);
+  }
+  html.dark .bg-amber-50:not([class*="dark:bg-"]) {
+    background-color: rgba(245, 158, 11, 0.14);
+  }
+  html.dark .bg-sky-50:not([class*="dark:bg-"]) {
+    background-color: rgba(14, 165, 233, 0.14);
+  }
+
+  html.dark .text-slate-900:not([class*="dark:text-"]),
+  html.dark .text-slate-800:not([class*="dark:text-"]),
+  html.dark .text-zinc-900:not([class*="dark:text-"]) {
+    color: #F4F4F5;
+  }
+  html.dark .text-slate-700:not([class*="dark:text-"]) {
+    color: #D4D4D8;
+  }
+  html.dark .text-slate-600:not([class*="dark:text-"]) {
+    color: #A1A1AA;
+  }
+  html.dark .text-slate-500:not([class*="dark:text-"]) {
+    color: #9CA3AF;
+  }
+  html.dark .text-emerald-700:not([class*="dark:text-"]),
+  html.dark .text-emerald-800:not([class*="dark:text-"]) {
+    color: #6EE7B7;
+  }
+  html.dark .text-rose-700:not([class*="dark:text-"]),
+  html.dark .text-rose-800:not([class*="dark:text-"]) {
+    color: #FDA4AF;
+  }
+  html.dark .text-amber-700:not([class*="dark:text-"]),
+  html.dark .text-amber-800:not([class*="dark:text-"]) {
+    color: #FCD34D;
+  }
+  html.dark .text-sky-700:not([class*="dark:text-"]),
+  html.dark .text-sky-800:not([class*="dark:text-"]) {
+    color: #7DD3FC;
+  }
+
+  html.dark .border-slate-200:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/80:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/70:not([class*="dark:border-"]),
+  html.dark .border-slate-300:not([class*="dark:border-"]) {
+    border-color: rgba(255, 255, 255, 0.10);
+  }
+  html.dark .border-slate-100:not([class*="dark:border-"]) {
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+  html.dark .border-emerald-200:not([class*="dark:border-"]) {
+    border-color: rgba(16, 185, 129, 0.30);
+  }
+  html.dark .border-rose-200:not([class*="dark:border-"]) {
+    border-color: rgba(244, 63, 94, 0.30);
+  }
+  html.dark .border-amber-200:not([class*="dark:border-"]) {
+    border-color: rgba(245, 158, 11, 0.30);
+  }
+  html.dark .divide-slate-100:not([class*="dark:divide-"]) > :not(:last-child) {
+    border-color: rgba(255, 255, 255, 0.07);
+  }
 }
 
 body {

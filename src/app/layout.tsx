@@ -33,14 +33,10 @@ export const metadata: Metadata = {
     icon: '/icon-192.png',
     apple: '/icon-192.png',
   },
-  other: {
-    'color-scheme': 'light only',
-  },
 };
 
 export const viewport: Viewport = {
   themeColor: '#F5F5F7',
-  colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -59,7 +55,14 @@ export default function RootLayout({
       className={`${jakarta.variable} ${jetbrains.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full bg-[#F5F5F7]">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(localStorage.getItem('finance_theme_pref')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body className="min-h-full bg-[#F5F5F7] dark:bg-[#0E0E10] text-slate-900 dark:text-zinc-100">
         <AppProvider>
           <AppShell>{children}</AppShell>
           <DialogHost />

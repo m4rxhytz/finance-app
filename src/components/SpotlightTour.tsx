@@ -368,7 +368,7 @@ export function SpotlightTour({
         role="dialog"
         aria-modal="true"
         aria-label={current.title}
-        className="fixed top-0 left-0 bg-white rounded-[22px] border border-slate-200 shadow-2xl p-4"
+        className="fixed top-0 left-0 bg-white dark:bg-[#18181B] rounded-[22px] border border-slate-200 dark:border-white/15 shadow-2xl p-4"
         style={{
           width: `${cardW}px`,
           willChange: 'transform',
@@ -378,7 +378,7 @@ export function SpotlightTour({
         <span
           ref={arrowRef}
           aria-hidden="true"
-          className="w-3 h-3 bg-white border-slate-200 absolute left-0"
+          className="w-3 h-3 bg-white dark:bg-[#18181B] border-slate-200 dark:border-white/15 absolute left-0"
           style={{
             top: '-7px',
             borderTopWidth: '1px',
@@ -390,30 +390,30 @@ export function SpotlightTour({
         <div key={current.target} className="space-y-3 fin-fade-in">
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1 min-w-0">
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold tabular-nums">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[10px] font-extrabold tabular-nums">
                 {index + 1} / {activeSteps.length}
               </span>
-              <h3 className="text-sm font-extrabold text-slate-900 leading-snug">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
                 {current.title}
               </h3>
             </div>
             <button
               type="button"
               onClick={handleClose}
-              className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+              className="w-7 h-7 rounded-full bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-zinc-200 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
               aria-label="Cerrar guía"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <p className="text-xs text-slate-600 leading-relaxed">{current.description}</p>
+          <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">{current.description}</p>
 
           <div className="flex items-center justify-between gap-2 pt-1">
             <button
               type="button"
               onClick={handleClose}
-              className="text-[11px] font-bold text-slate-400 hover:text-slate-600 px-1 py-1"
+              className="text-[11px] font-bold text-slate-400 dark:text-zinc-400 hover:text-slate-600 dark:hover:text-zinc-200 px-1 py-1"
             >
               Omitir
             </button>
@@ -423,7 +423,7 @@ export function SpotlightTour({
                 <button
                   type="button"
                   onClick={() => setIndex((i) => Math.max(0, i - 1))}
-                  className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-1 active:scale-95 transition-transform"
+                  className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center gap-1 active:scale-95 transition-transform"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Anterior</span>

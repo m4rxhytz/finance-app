@@ -273,7 +273,7 @@ export async function ensureInitialized(): Promise<void> {
         userInitials: upgradeDefaultProfile ? 'F' : existingSettings.userInitials || 'F',
         balanceRatePill: existingSettings.balanceRatePill || 'USD',
         colorPalette: existingSettings.colorPalette || 'graphite',
-        theme: 'light',
+        theme: existingSettings.theme === 'dark' ? 'dark' : 'light',
         hideBalances: existingSettings.hideOnLaunch ? true : existingSettings.hideBalances,
         homeShortcuts:
           Array.isArray(existingSettings.homeShortcuts) &&

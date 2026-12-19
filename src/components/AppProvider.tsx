@@ -316,7 +316,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.documentElement.classList.remove('dark');
+    const isDark = settings.theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      window.localStorage.setItem('finance_theme_pref', isDark ? 'dark' : 'light');
+    } catch {
+      // ignore storage errors
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', isDark ? '#0E0E10' : '#F5F5F7');
+    }
+    try {
+      const nativeTheme = (
+        window as unknown as { FinanceTheme?: { setTheme?: (t: string) => void } }
+      ).FinanceTheme;
+      nativeTheme?.setTheme?.(isDark ? 'dark' : 'light');
+    } catch {
+      // ignore on web
+    }
   }, [settings.theme]);
 
   useEffect(() => {

@@ -244,7 +244,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {splashPhase !== 'gone' && (
         <div
           aria-hidden="true"
-          className={`fixed inset-0 z-[90] bg-[#F5F5F7] flex items-center justify-center transition-opacity duration-500 ease-out ${
+          className={`fixed inset-0 z-[90] bg-[#F5F5F7] dark:bg-[#0E0E10] flex items-center justify-center transition-opacity duration-500 ease-out ${
             splashPhase === 'fading' ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
@@ -476,7 +476,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Icon className="w-5 h-5" />
                     {tab.href === '/menu' && updateInfo?.hasUpdate && (
                       <span
-                        className="absolute top-0.5 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"
+                        className="absolute top-0.5 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#0E0E10]"
                         aria-label="Actualización disponible"
                       />
                     )}
@@ -509,18 +509,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       {bankScanOpen && <BankScanModal />}
 
       {showMaintenanceGuard && (
-        <div className="fixed inset-0 z-[95] bg-[#F5F5F7] flex items-center justify-center p-6">
-          <div className="w-full max-w-xs rounded-[28px] bg-white border border-slate-200 p-6 text-center space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-[95] bg-[#F5F5F7] dark:bg-[#0E0E10] flex items-center justify-center p-6">
+          <div className="w-full max-w-xs rounded-[28px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 p-6 text-center space-y-4 shadow-xl">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo-wordmark.png"
               alt="Finance"
-              className="h-7 w-auto mx-auto rounded-[8px]"
+              className="h-7 w-auto mx-auto rounded-[8px] dark:ring-1 dark:ring-white/10"
             />
-            <h2 className="text-base font-extrabold text-slate-900">
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
               En mantenimiento
             </h2>
-            <p className="text-xs text-slate-500 leading-relaxed">
+            <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
               {remoteConfig?.maintenance_message ||
                 'Finance está en mantenimiento temporal. Vuelve en unos minutos.'}
             </p>
@@ -536,18 +536,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {showMinVersionGuard && (
-        <div className="fixed inset-0 z-[95] bg-[#F5F5F7] flex items-center justify-center p-6">
-          <div className="w-full max-w-xs rounded-[28px] bg-white border border-slate-200 p-6 text-center space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-[95] bg-[#F5F5F7] dark:bg-[#0E0E10] flex items-center justify-center p-6">
+          <div className="w-full max-w-xs rounded-[28px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 p-6 text-center space-y-4 shadow-xl">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo-wordmark.png"
               alt="Finance"
-              className="h-7 w-auto mx-auto rounded-[8px]"
+              className="h-7 w-auto mx-auto rounded-[8px] dark:ring-1 dark:ring-white/10"
             />
-            <h2 className="text-base font-extrabold text-slate-900">
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
               Actualización requerida
             </h2>
-            <p className="text-xs text-slate-500 leading-relaxed">
+            <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
               Tu versión actual ({updateInfo?.currentVersion}) necesita actualizarse a la versión{' '}
               <strong>{remoteConfig?.min_required_version}</strong> o superior para seguir usando
               Finance con normalidad.

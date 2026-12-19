@@ -49,6 +49,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finance v7.7** | `v7.7.0` | Primera muestra para la versión de tema oscuro: dos pestañas en *Configuración → Apariencia* (*Tema claro* predeterminado al instalar y *Tema oscuro*), con adaptación automática de barras del sistema, modales, selectores y pantalla de carga. |
 | **Finance v7.6** | `v7.6.0` | Notificación automática cuando un reporte enviado queda resuelto (con historial de estado), reportes vinculados a *Cuenta y Nube* y *Perfil* unificado con *Cuenta y Nube* manteniendo *Nombre y apellido*. |
 | **Finance v7.5.2** | `v7.5.2` | Se arreglaron bugs. |
 | **Finance v7.5.1** | `v7.5.1` | Corrección en Android 10+: se eliminó la barra superior nativa clara con el nombre de la app que aparecía al abrir en algunos teléfonos y se aseguró el contraste correcto de la barra de estado. |

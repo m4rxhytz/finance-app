@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '7.6';
+const FALLBACK_VERSION = '7.7';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -139,6 +139,26 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '7.7.0',
+    title: 'Finance v7.7 — Tema oscuro (primera muestra)',
+    publishedAt: '',
+    summary: 'Primera muestra para la versión de tema oscuro, con pestañas para elegir entre Tema claro (predeterminado) y Tema oscuro.',
+    items: [
+      {
+        title: 'Primera muestra de Tema oscuro',
+        text: 'Ahora puedes alternar entre Tema claro y Tema oscuro desde Configuración → Apariencia.',
+      },
+      {
+        title: 'Tema claro predeterminado',
+        text: 'Tema claro se mantiene como opción predeterminada cada vez que instalas la app.',
+      },
+      {
+        title: 'Adaptación visual del sistema',
+        text: 'Las barras del sistema, modales, selectores y pantalla de carga se adaptan automáticamente al tema elegido.',
+      },
+    ],
+  },
   {
     version: '7.6.0',
     title: 'Finance v7.6',
