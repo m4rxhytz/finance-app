@@ -140,6 +140,11 @@ public class MainActivity extends BridgeActivity {
         try {
             if (getBridge() != null && getBridge().getWebView() != null) {
                 WebView webView = getBridge().getWebView();
+                WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
+                webView.getSettings().setAllowFileAccessFromFileURLs(false);
+                webView.getSettings().setAllowUniversalAccessFromFileURLs(false);
+                webView.getSettings().setSavePassword(false);
+                webView.getSettings().setGeolocationEnabled(false);
                 webView.addJavascriptInterface(new SplashJsBridge(), "FinanceSplash");
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     webView.setForceDarkAllowed(false);

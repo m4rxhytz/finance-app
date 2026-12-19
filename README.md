@@ -49,6 +49,7 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finance v7.0** | `v7.0.0` | Auditoría de seguridad y rendimiento: actualización crítica de Capacitor (`6.2.2+`, 0 vulnerabilidades en `npm audit`), bloqueo de respaldos sin cifrar del sistema, verificación de dominios HTTPS en el actualizador, logos bancarios optimizados (`-673 KB`), menor consumo de renderizados e índice en base de datos. |
 | **Finance v6.7** | `v6.7.0` | Notificaciones push instantáneas con Firebase Cloud Messaging (FCM) para recibir tasas (USD, EUR y USDT cada 6 horas), avisos importantes y nuevas actualizaciones incluso con la app cerrada. |
 | **Finance v6.6** | `v6.6.0` | Listas desplegables claras y estilizadas con logos de bancos/billeteras, guía interactiva paso a paso en *Inicio* al pulsar `?`, desvanecimiento suave del logo al abrir la app y acceso a *Apoya al creador* también en *Configuración*. |
 | **Finance v6.5.1** | `v6.5.1` | Ajuste visual en *Inicio*: logo superior más pequeño y discreto. |

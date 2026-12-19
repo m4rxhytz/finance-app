@@ -31,7 +31,24 @@ import java.net.URL;
 
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
+    private static final long MAX_APK_BYTES = 50L * 1024L * 1024L;
     private static WeakReference<AppUpdaterPlugin> activeInstance = new WeakReference<>(null);
+
+    private static boolean isAllowedUpdateUrl(URL url) {
+        if (url == null) return false;
+        String proto = url.getProtocol();
+        if (proto == null || !"https".equalsIgnoreCase(proto)) return false;
+        String host = url.getHost();
+        if (host == null) return false;
+        String h = host.toLowerCase(java.util.Locale.US);
+        String path = url.getPath() != null ? url.getPath() : "";
+        if ("github.com".equals(h)) {
+            return path.startsWith("/m4rxhytz/finance-app/releases/");
+        }
+        return "objects.githubusercontent.com".equals(h)
+            || "release-assets.githubusercontent.com".equals(h)
+            || h.endsWith(".githubusercontent.com");
+    }
 
     @Override
     public void load() {
@@ -209,6 +226,15 @@ public class AppUpdaterPlugin extends Plugin {
             call.reject("URL de actualización inválida.");
             return;
         }
+        try {
+            if (!isAllowedUpdateUrl(new URL(initialUrl))) {
+                call.reject("Dominio de actualización no autorizado.");
+                return;
+            }
+        } catch (Exception e) {
+            call.reject("URL de actualización inválida.");
+            return;
+        }
 
         final Context ctx = getContext().getApplicationContext();
         new Thread(() -> {
@@ -220,11 +246,14 @@ public class AppUpdaterPlugin extends Plugin {
 
                 while (true) {
                     URL url = new URL(currentUrl);
+                    if (!isAllowedUpdateUrl(url)) {
+                        throw new SecurityException("Dominio de descarga no autorizado.");
+                    }
                     conn = (HttpURLConnection) url.openConnection();
                     conn.setInstanceFollowRedirects(false);
                     conn.setConnectTimeout(15000);
                     conn.setReadTimeout(30000);
-                    conn.setRequestProperty("User-Agent", "FinanceApp-Updater/6.1");
+                    conn.setRequestProperty("User-Agent", "FinanceApp-Updater/7.0");
                     conn.setRequestProperty("Accept", "application/octet-stream, */*");
                     conn.connect();
 
@@ -242,6 +271,9 @@ public class AppUpdaterPlugin extends Plugin {
                             throw new Exception("Redirección sin destino.");
                         }
                         URL nextUrl = new URL(url, loc);
+                        if (!isAllowedUpdateUrl(nextUrl)) {
+                            throw new SecurityException("Redirección a dominio no autorizado.");
+                        }
                         currentUrl = nextUrl.toString();
                         conn.disconnect();
                         conn = null;
@@ -282,8 +314,11 @@ public class AppUpdaterPlugin extends Plugin {
                     byte[] buffer = new byte[16384];
                     int count;
                     while ((count = in.read(buffer)) != -1) {
-                        fos.write(buffer, 0, count);
                         downloaded += count;
+                        if (downloaded > MAX_APK_BYTES) {
+                            throw new SecurityException("El archivo de actualización excede el límite permitido.");
+                        }
+                        fos.write(buffer, 0, count);
                         if (totalBytes > 0) {
                             int pct = (int) Math.min(100, Math.round((downloaded * 100.0) / totalBytes));
                             if (pct == 100 || pct >= lastReportedPct + 2) {

@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { fetchLatestCloudRelease } from '@/lib/cloud-service';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '6.7';
+const FALLBACK_VERSION = '7.0';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -140,6 +140,22 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '7.0.0',
+    title: 'Finance v7.0',
+    publishedAt: '',
+    summary: 'Auditoría completa de seguridad y optimización de rendimiento en toda la app.',
+    items: [
+      {
+        title: 'Seguridad reforzada',
+        text: 'Actualización crítica del motor Android (Capacitor 6.2.2+), bloqueo de copias sin cifrar del sistema, verificación estricta de dominios HTTPS en actualizaciones y validación reforzada del cifrado AES-256.',
+      },
+      {
+        title: 'App más rápida y liviana',
+        text: 'Optimización de los 47 logos de bancos y billeteras (carga mucho más fluida y menor peso del APK) y reducción de renderizados innecesarios en toda la interfaz.',
+      },
+    ],
+  },
   {
     version: '6.7.0',
     title: 'Finance v6.7',

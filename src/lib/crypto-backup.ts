@@ -112,9 +112,20 @@ export async function decryptBackupPayload(
   if (cleanPass.length < 8) {
     throw new Error('Ingresa tu clave de respaldo (mínimo 8 caracteres).');
   }
+  if (
+    typeof envelope.kdf_iterations !== 'number' ||
+    !Number.isFinite(envelope.kdf_iterations) ||
+    envelope.kdf_iterations < 100000 ||
+    envelope.kdf_iterations > 1000000
+  ) {
+    throw new Error('Formato de respaldo cifrado inválido.');
+  }
   const subtle = ensureWebCrypto();
   const salt = base64ToBytes(envelope.salt_b64);
   const iv = base64ToBytes(envelope.iv_b64);
+  if (salt.length !== 16 || iv.length !== 12) {
+    throw new Error('Formato de respaldo cifrado inválido.');
+  }
   const cipherBytes = base64ToBytes(envelope.ciphertext_b64);
 
   const digestBuffer = await subtle.digest('SHA-256', cipherBytes as BufferSource);
