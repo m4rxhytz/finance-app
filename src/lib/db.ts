@@ -311,7 +311,7 @@ export function getCurrentMonthKey(): string {
 }
 
 export interface BackupPayload {
-  app: 'finanzas-ve' | 'rial-libre';
+  app: 'finanzas-ve' | 'finance-app';
   version: number;
   exportedAt: string;
   accounts: Account[];
@@ -394,7 +394,7 @@ export async function importBackupJson(jsonText: string): Promise<{
   const parsed = JSON.parse(jsonText) as Partial<BackupPayload>;
   if (
     !parsed ||
-    (parsed.app !== 'finanzas-ve' && parsed.app !== 'rial-libre') ||
+    (parsed.app !== 'finanzas-ve' && parsed.app !== 'finance-app') ||
     !Array.isArray(parsed.accounts) ||
     !Array.isArray(parsed.categories) ||
     !Array.isArray(parsed.transactions)
