@@ -1,7 +1,8 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CheckCircle2,
@@ -21,7 +22,13 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { confirmDialog, showToast } from '@/components/DialogHost';
+import type { SpotlightStep } from '@/components/SpotlightTour';
 import { getInstalledAppVersion } from '@/lib/app-updater';
+
+const SpotlightTour = dynamic(
+  () => import('@/components/SpotlightTour').then((m) => m.SpotlightTour),
+  { ssr: false }
+);
 import {
   deleteEncryptedCloudBackup,
   getCloudBackupMeta,
@@ -63,6 +70,37 @@ export default function CuentaNubePage() {
   const [backupMsg, setBackupMsg] = useState('');
   const [backupError, setBackupError] = useState('');
   const [backupPanel, setBackupPanel] = useState<'none' | 'upload' | 'restore'>('none');
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  const tourSteps: SpotlightStep[] = useMemo(
+    () => [
+      {
+        target: 'cloud-name',
+        title: 'Nombre y apellido',
+        description:
+          'Personaliza cómo aparece tu nombre en Finanshin. Se guarda en tu teléfono y en tu perfil cuando tienes sesión iniciada.',
+        padding: 6,
+        radius: 22,
+      },
+      {
+        target: 'cloud-auth',
+        title: 'Tu cuenta en la nube',
+        description:
+          'Inicia sesión o crea tu cuenta para habilitar respaldos cifrados, reportes con seguimiento y acceso anticipado.',
+        padding: 6,
+        radius: 22,
+      },
+      {
+        target: 'cloud-backup',
+        title: 'Copia cifrada Zero-Knowledge',
+        description:
+          'Tus datos se cifran localmente con AES-256-GCM antes de subirse. Cada copia nueva borra y reemplaza automáticamente la anterior.',
+        padding: 6,
+        radius: 22,
+      },
+    ],
+    []
+  );
 
   const configured = isCloudConfigured();
 
@@ -303,11 +341,19 @@ export default function CuentaNubePage() {
           <ChevronLeft className="w-5 h-5" />
         </button>
         <h1 className="text-lg font-extrabold text-slate-900">Cuenta y Nube</h1>
-        <div className="w-10" />
+        <button
+          type="button"
+          onClick={() => setHelpOpen(true)}
+          className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition"
+          aria-label="Ayuda de Cuenta y Nube"
+        >
+          <span className="text-[16px] font-black leading-none select-none">?</span>
+        </button>
       </header>
 
       {/* Datos personales: Nombre y apellido */}
       <form
+        data-tour="cloud-name"
         onSubmit={handleSaveName}
         className="rounded-[24px] bg-white border border-slate-200/80 p-4 space-y-3"
       >
@@ -375,7 +421,7 @@ export default function CuentaNubePage() {
           (modo 100% local activo).
         </div>
       ) : !cloudUser ? (
-        <div className="rounded-[24px] bg-white border border-slate-200/80 p-5 space-y-4">
+        <div data-tour="cloud-auth" className="rounded-[24px] bg-white border border-slate-200/80 p-5 space-y-4">
           <div className="rounded-full bg-slate-100 p-1 grid grid-cols-2">
             <button
               type="button"
@@ -613,7 +659,7 @@ export default function CuentaNubePage() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div data-tour="cloud-backup" className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -708,6 +754,7 @@ export default function CuentaNubePage() {
                   </button>
                 </div>
                 <p className="text-[10px] text-amber-700 leading-snug">
+                  Al guardar una nueva copia se borrará y reemplazará automáticamente la copia anterior en la nube.{' '}
                   Inventa una clave secreta de al menos 8 caracteres. Si la olvidas, nadie puede
                   recuperar la copia.
                 </p>
@@ -775,6 +822,10 @@ export default function CuentaNubePage() {
             </span>
           </div>
         </div>
+      )}
+
+      {helpOpen && (
+        <SpotlightTour open={helpOpen} onClose={() => setHelpOpen(false)} steps={tourSteps} />
       )}
     </div>
   );

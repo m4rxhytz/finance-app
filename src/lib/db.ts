@@ -9,6 +9,7 @@ import type {
   Debt,
   ExtraBalanceHolding,
   Goal,
+  InventoryItem,
   RateHistoryRecord,
   RatesCacheRecord,
   RecurringItem,
@@ -38,6 +39,7 @@ class FinanzasDB extends Dexie {
   creditCards!: Table<CreditCard, string>;
   ratesHistory!: Table<RateHistoryRecord, string>;
   cryptoHoldings!: Table<ExtraBalanceHolding, string>;
+  inventoryItems!: Table<InventoryItem, string>;
 
   constructor() {
     super('finanzas-ve-db');
@@ -112,6 +114,25 @@ class FinanzasDB extends Dexie {
       creditCards: 'id, createdAt',
       cryptoHoldings: 'id, coin, accountId, createdAt',
     });
+    this.version(6).stores({
+      accounts: 'id, group, currency, name, createdAt',
+      transactions: 'id, type, accountId, toAccountId, categoryId, currency, date, createdAt',
+      categories: 'id, type, name, parentId',
+      ratesCache: 'id',
+      ratesHistory: 'date',
+      settings: 'id',
+      budgets: 'id, monthKey, categoryId',
+      budgetPlans: 'monthKey',
+      templates: 'id, type, createdAt',
+      goals: 'id, createdAt',
+      debts: 'id, kind, paid, createdAt',
+      recurring: 'id, type, active, dayOfMonth',
+      scheduledTransactions: 'id, status, scheduledDate, accountId, createdAt',
+      shoppingItems: 'id, checked, createdAt',
+      creditCards: 'id, createdAt',
+      cryptoHoldings: 'id, coin, accountId, createdAt',
+      inventoryItems: 'id, category, updatedAt',
+    });
   }
 }
 
@@ -128,10 +149,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hideOnLaunch: false,
   notificationsEnabled: true,
   pinCode: '',
+  biometricEnabled: false,
+  requireLockOnLaunch: false,
+  language: 'es',
+  isBetaTester: false,
+  showInventoryTab: true,
+  firstLaunchHelpShown: false,
   theme: 'light',
   colorPalette: 'graphite',
   geminiApiKey: '',
-  userName: 'Finance',
+  userName: 'Finanshin',
   userLastName: '',
   userEmail: '',
   userInitials: 'F',
@@ -265,15 +292,21 @@ export async function ensureInitialized(): Promise<void> {
         (existingSettings.userName === 'Finanzas' &&
           !existingSettings.userLastName &&
           !existingSettings.userEmail &&
+          existingSettings.userInitials === 'F') ||
+        (existingSettings.userName === 'Finance' &&
+          !existingSettings.userLastName &&
+          !existingSettings.userEmail &&
           existingSettings.userInitials === 'F');
       const merged: AppSettings = {
         ...DEFAULT_SETTINGS,
         ...existingSettings,
-        userName: upgradeDefaultProfile ? 'Finance' : existingSettings.userName || 'Finance',
+        userName: upgradeDefaultProfile ? 'Finanshin' : existingSettings.userName || 'Finanshin',
         userInitials: upgradeDefaultProfile ? 'F' : existingSettings.userInitials || 'F',
         balanceRatePill: existingSettings.balanceRatePill || 'USD',
         colorPalette: existingSettings.colorPalette || 'graphite',
         theme: existingSettings.theme === 'dark' ? 'dark' : 'light',
+        language: existingSettings.language === 'en' ? 'en' : 'es',
+        showInventoryTab: existingSettings.showInventoryTab !== false,
         hideBalances: existingSettings.hideOnLaunch ? true : existingSettings.hideBalances,
         homeShortcuts:
           Array.isArray(existingSettings.homeShortcuts) &&
@@ -438,6 +471,7 @@ export interface BackupPayload {
   shoppingItems?: ShoppingItem[];
   creditCards?: CreditCard[];
   cryptoHoldings?: ExtraBalanceHolding[];
+  inventoryItems?: InventoryItem[];
   settings?: AppSettings;
 }
 
@@ -456,6 +490,7 @@ export async function exportBackupJson(): Promise<string> {
     shoppingItems,
     creditCards,
     cryptoHoldings,
+    inventoryItems,
     settings,
   ] = await Promise.all([
     db.accounts.toArray(),
@@ -471,12 +506,13 @@ export async function exportBackupJson(): Promise<string> {
     db.shoppingItems.toArray(),
     db.creditCards.toArray(),
     db.cryptoHoldings.toArray(),
+    db.inventoryItems.toArray(),
     db.settings.get('main'),
   ]);
 
   const payload: BackupPayload = {
     app: 'finanzas-ve',
-    version: 5,
+    version: 6,
     exportedAt: new Date().toISOString(),
     accounts,
     categories,
@@ -491,6 +527,7 @@ export async function exportBackupJson(): Promise<string> {
     shoppingItems,
     creditCards,
     cryptoHoldings,
+    inventoryItems,
     settings: settings ? { ...settings, geminiApiKey: '' } : undefined,
   };
 
@@ -531,6 +568,7 @@ export async function importBackupJson(jsonText: string): Promise<{
       db.shoppingItems,
       db.creditCards,
       db.cryptoHoldings,
+      db.inventoryItems,
       db.settings,
     ],
     async () => {
@@ -547,6 +585,7 @@ export async function importBackupJson(jsonText: string): Promise<{
       await db.shoppingItems.clear();
       await db.creditCards.clear();
       await db.cryptoHoldings.clear();
+      await db.inventoryItems.clear();
 
       if (parsed.accounts!.length > 0) await db.accounts.bulkPut(parsed.accounts!);
       if (parsed.categories!.length > 0) await db.categories.bulkPut(parsed.categories!);
@@ -571,6 +610,8 @@ export async function importBackupJson(jsonText: string): Promise<{
         await db.creditCards.bulkPut(parsed.creditCards);
       if (Array.isArray(parsed.cryptoHoldings) && parsed.cryptoHoldings.length > 0)
         await db.cryptoHoldings.bulkPut(parsed.cryptoHoldings);
+      if (Array.isArray(parsed.inventoryItems) && parsed.inventoryItems.length > 0)
+        await db.inventoryItems.bulkPut(parsed.inventoryItems);
 
       if (parsed.settings) {
         await db.settings.put({
@@ -663,6 +704,7 @@ export async function resetAllData(): Promise<void> {
       db.shoppingItems,
       db.creditCards,
       db.cryptoHoldings,
+      db.inventoryItems,
     ],
     async () => {
       await db.accounts.clear();
@@ -679,6 +721,7 @@ export async function resetAllData(): Promise<void> {
       await db.shoppingItems.clear();
       await db.creditCards.clear();
       await db.cryptoHoldings.clear();
+      await db.inventoryItems.clear();
     }
   );
   await ensureInitialized();

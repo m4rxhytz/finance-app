@@ -17,7 +17,7 @@ import { CategoryIcon } from '@/components/CategoryIcon';
 import { HalfDonutChart } from '@/components/HalfDonutChart';
 import { getCurrentMonthKey } from '@/lib/db';
 import { formatMonthLabel, shiftMonthKey } from '@/lib/date-utils';
-import { convertAmount, formatCurrency } from '@/lib/rates';
+import { convertAmount, formatCurrency, isCashUsdAccount } from '@/lib/rates';
 import type { Transaction } from '@/types/finance';
 
 function formatFriendlyDate(iso: string): string {
@@ -106,12 +106,16 @@ export function FlowBreakdownPage({ kind }: { kind: 'income' | 'expense' }) {
     const byDate = new Map<string, { total: number; items: Transaction[] }>();
 
     for (const tx of monthTxs) {
+      const txRatePref =
+        tx.currency === 'USD' && isCashUsdAccount(accountMap.get(tx.accountId))
+          ? 'usdt'
+          : settings.ratePreference;
       const val = convertAmount(
         tx.amount,
         tx.currency,
         settings.displayCurrency,
         rates,
-        settings.ratePreference
+        txRatePref
       );
       total += val;
 

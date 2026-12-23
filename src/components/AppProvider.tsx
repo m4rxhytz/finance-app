@@ -54,6 +54,7 @@ import type {
   ExchangeRates,
   ExtraBalanceHolding,
   Goal,
+  InventoryItem,
   RateHistoryRecord,
   RecurringItem,
   ScheduledTransaction,
@@ -94,6 +95,7 @@ interface AppContextValue {
   shoppingItems: ShoppingItem[];
   creditCards: CreditCard[];
   cryptoHoldings: ExtraBalanceHolding[];
+  inventoryItems: InventoryItem[];
   balances: Record<string, number>;
   rates: ExchangeRates;
   ratesHistory: RateHistoryRecord[];
@@ -120,11 +122,13 @@ interface AppContextValue {
   checkForUpdates: (silent?: boolean) => Promise<UpdateCheckResult | null>;
   cloudUser: CloudUser | null;
   isCloudAdmin: boolean;
+  isBetaTester: boolean;
   activeAnnouncements: AdminAnnouncementRecord[];
   remoteConfig: RemoteConfigRecord | null;
   refreshAnnouncements: () => Promise<void>;
   refreshRemoteConfig: () => Promise<void>;
   refreshCloudSession: () => Promise<void>;
+  refreshBetaStatus: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -167,6 +171,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateCheckingRef = useRef(false);
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
   const [isCloudAdmin, setIsCloudAdmin] = useState(false);
+  const [isBetaTester, setIsBetaTester] = useState(false);
   const [activeAnnouncements, setActiveAnnouncements] = useState<AdminAnnouncementRecord[]>([]);
   const [remoteConfig, setRemoteConfig] = useState<RemoteConfigRecord | null>(null);
 
@@ -267,6 +272,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => (deferredReady ? db.ratesHistory.orderBy('date').reverse().toArray() : []),
     [deferredReady]
   );
+  const rawInventoryItems = useLiveQuery(
+    () => (deferredReady ? db.inventoryItems.orderBy('updatedAt').reverse().toArray() : []),
+    [deferredReady]
+  );
 
   const coreReady =
     ready &&
@@ -305,6 +314,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const shoppingItems = useMemo(() => rawShopping ?? [], [rawShopping]);
   const creditCards = useMemo(() => rawCards ?? [], [rawCards]);
   const cryptoHoldings = useMemo(() => rawCryptoHoldings ?? [], [rawCryptoHoldings]);
+  const inventoryItems = useMemo(() => rawInventoryItems ?? [], [rawInventoryItems]);
   const settings = useMemo(() => rawSettings ?? DEFAULT_SETTINGS, [rawSettings]);
   const rates = useMemo(() => rawRates ?? DEFAULT_FALLBACK_RATES, [rawRates]);
   const ratesHistory = useMemo(() => rawRatesHistory ?? [], [rawRatesHistory]);
@@ -601,10 +611,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!ready || autoScanPromptedRef.current) return;
     if (rawSettings === undefined) return; // Wait for settings row from Dexie
     autoScanPromptedRef.current = true;
-    if (!settings.bankScanPrompted) {
+    // First-time users see the interactive Help Tour on Inicio first, which then opens Bank Scan.
+    if (settings.firstLaunchHelpShown && !settings.bankScanPrompted) {
       setBankScanOpen(true);
     }
-  }, [ready, rawSettings, settings.bankScanPrompted]);
+  }, [ready, rawSettings, settings.firstLaunchHelpShown, settings.bankScanPrompted]);
+
+  // Listen to native notification deep-link actions (e.g., bank_scan)
+  useEffect(() => {
+    if (!ready || typeof window === 'undefined') return;
+    const handleAction = (action: string) => {
+      if (action === 'bank_scan') {
+        setBankScanOpen(true);
+      }
+    };
+    const w = window as unknown as {
+      FinanceLaunch?: { consumePendingAction?: () => string };
+      __financeOnNativeAction?: (action: string) => void;
+    };
+    w.__financeOnNativeAction = handleAction;
+    try {
+      const pending = w.FinanceLaunch?.consumePendingAction?.();
+      if (pending) handleAction(pending);
+    } catch {
+      // Ignore on web
+    }
+    return () => {
+      delete w.__financeOnNativeAction;
+    };
+  }, [ready]);
 
   const openBankScan = useCallback(() => {
     setBankScanOpen(true);
@@ -686,6 +721,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [coreReady, updateInfo?.checkedAt, checkForUpdates]);
 
+  const refreshBetaStatus = useCallback(async () => {
+    try {
+      const cloudMod = await import('@/lib/cloud-service');
+      const beta = await cloudMod.fetchMyBetaStatus();
+      setIsBetaTester(beta);
+      await db.settings.update('main', { isBetaTester: beta });
+    } catch {
+      // keep cached setting offline
+    }
+  }, []);
+
   const refreshCloudSession = useCallback(async () => {
     try {
       const [cloudMod, updaterMod] = await Promise.all([
@@ -696,13 +742,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setCloudUser(user);
       if (user) {
         const installed = await updaterMod.getInstalledAppVersion();
-        const display = (rawSettings?.userName || 'Finance').trim();
+        const display = (rawSettings?.userName || 'Finanshin').trim();
         await Promise.all([
-          cloudMod.syncUserProfileHeartbeat(display, installed.versionName || '7.1'),
+          cloudMod.syncUserProfileHeartbeat(display, installed.versionName || '8.0'),
           cloudMod.checkIsCloudAdmin().then(setIsCloudAdmin),
+          cloudMod.fetchMyBetaStatus().then(async (beta) => {
+            setIsBetaTester(beta);
+            try {
+              await db.settings.update('main', { isBetaTester: beta });
+            } catch {
+              // ignore
+            }
+          }),
         ]);
       } else {
         setIsCloudAdmin(false);
+        setIsBetaTester(false);
       }
     } catch {
       // Keep running offline
@@ -796,13 +851,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
             if (user) {
               updaterMod.getInstalledAppVersion().then((installed) => {
                 cloudMod.syncUserProfileHeartbeat(
-                  (rawSettings?.userName || 'Finance').trim(),
-                  installed.versionName || '7.1'
+                  (rawSettings?.userName || 'Finanshin').trim(),
+                  installed.versionName || '8.0'
                 );
               });
               cloudMod.checkIsCloudAdmin().then(setIsCloudAdmin);
+              cloudMod.fetchMyBetaStatus().then(setIsBetaTester);
             } else {
               setIsCloudAdmin(false);
+              setIsBetaTester(false);
             }
           });
         })
@@ -868,6 +925,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       shoppingItems,
       creditCards,
       cryptoHoldings,
+      inventoryItems,
       balances,
       rates,
       ratesHistory,
@@ -894,11 +952,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       checkForUpdates,
       cloudUser,
       isCloudAdmin,
+      isBetaTester: Boolean(isBetaTester || settings.isBetaTester),
       activeAnnouncements,
       remoteConfig,
       refreshAnnouncements,
       refreshRemoteConfig,
       refreshCloudSession,
+      refreshBetaStatus,
     }),
     [
       ready,
@@ -916,6 +976,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       shoppingItems,
       creditCards,
       cryptoHoldings,
+      inventoryItems,
       balances,
       rates,
       ratesHistory,
@@ -942,11 +1003,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       checkForUpdates,
       cloudUser,
       isCloudAdmin,
+      isBetaTester,
       activeAnnouncements,
       remoteConfig,
       refreshAnnouncements,
       refreshRemoteConfig,
       refreshCloudSession,
+      refreshBetaStatus,
     ]
   );
 

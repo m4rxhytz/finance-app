@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -26,9 +27,14 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
-import { HelpSheet } from '@/components/HelpSheet';
+import type { SpotlightStep } from '@/components/SpotlightTour';
 import { confirmDialog, showToast } from '@/components/DialogHost';
 import { convertAmount, formatCurrency } from '@/lib/rates';
+
+const SpotlightTour = dynamic(
+  () => import('@/components/SpotlightTour').then((m) => m.SpotlightTour),
+  { ssr: false }
+);
 
 const LEVELS = [
   {
@@ -146,10 +152,50 @@ function computeInitials(firstName: string, lastName: string): string {
 export default function PerfilFinancieroPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const { transactions, categories, rates, settings, updateSettings, openQuickEntry } =
-    useApp();
+  const {
+    transactions,
+    categories,
+    rates,
+    settings,
+    updateSettings,
+    openQuickEntry,
+    isCloudAdmin,
+    isBetaTester,
+  } = useApp();
 
+  const canTestLevels = Boolean(isCloudAdmin || isBetaTester);
+  const [previewLevel, setPreviewLevel] = useState<number | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+
+  const perfilTourSteps: SpotlightStep[] = useMemo(
+    () => [
+      {
+        target: 'perfil-avatar',
+        title: 'Foto y nombre personal',
+        description:
+          'Toca el círculo para elegir tu foto o toca tu nombre para editarlo cuando quieras.',
+        padding: 8,
+        radius: 28,
+      },
+      {
+        target: 'perfil-levels',
+        title: 'Niveles progresivos',
+        description:
+          'Cada movimiento que registras suma +1 para subir de nivel y desbloquear nuevos análisis de tus hábitos.',
+        padding: 6,
+        radius: 24,
+      },
+      {
+        target: 'perfil-traits',
+        title: 'Lo que te define',
+        description:
+          'Aquí ves tus hábitos reales: comer fuera, gasto nocturno, frecuencia de compra, ahorro y más.',
+        padding: 6,
+        radius: 22,
+      },
+    ],
+    []
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -357,7 +403,8 @@ export default function PerfilFinancieroPage() {
     };
   }, [transactions, categories, rates, settings.ratePreference]);
 
-  const activeInfoLevel = selectedLevelInfo ?? stats.level;
+  const effectiveLevel = canTestLevels && previewLevel !== null ? previewLevel : stats.level;
+  const activeInfoLevel = selectedLevelInfo ?? effectiveLevel;
   const activeInfoMeta = LEVELS[activeInfoLevel - 1];
 
   const fullName =
@@ -446,7 +493,15 @@ export default function PerfilFinancieroPage() {
           <ChevronLeft className="w-5 h-5" />
         </button>
         <h1 className="text-lg font-bold text-slate-900">Perfil</h1>
-        <div className="relative">
+        <div className="flex items-center gap-2 relative">
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition"
+            aria-label="Ayuda de Perfil"
+          >
+            <span className="text-[16px] font-black leading-none select-none">?</span>
+          </button>
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
@@ -501,7 +556,7 @@ export default function PerfilFinancieroPage() {
       </header>
 
       {/* Top Section: Tappable Circular User Photo */}
-      <section className="flex flex-col items-center text-center pt-1 pb-1">
+      <section data-tour="perfil-avatar" className="flex flex-col items-center text-center pt-1 pb-1">
         <input
           ref={fileInputRef}
           type="file"
@@ -559,7 +614,30 @@ export default function PerfilFinancieroPage() {
       </section>
 
       {/* Dedicated Levels Section (separate from Photo) */}
-      <section className="rounded-[24px] bg-white border border-slate-200 p-4 space-y-3.5 shadow-sm">
+      <section data-tour="perfil-levels" className="rounded-[24px] bg-white border border-slate-200 p-4 space-y-3.5 shadow-sm">
+        {canTestLevels && (
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-white/5 flex-wrap">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              Probar niveles (Beta)
+            </span>
+            <div className="flex items-center gap-1">
+              {[null, 1, 2, 3, 4].map((lv) => (
+                <button
+                  key={String(lv)}
+                  type="button"
+                  onClick={() => setPreviewLevel(lv)}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
+                    previewLevel === lv
+                      ? 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)]'
+                      : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-zinc-300'
+                  }`}
+                >
+                  {lv === null ? 'Real' : `N${lv}`}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-extrabold text-slate-900">Niveles</h3>
@@ -602,7 +680,7 @@ export default function PerfilFinancieroPage() {
         {/* 4-step Level Track */}
         <div className="grid grid-cols-4 gap-2">
           {LEVELS.map((lv) => {
-            const reached = stats.level >= lv.level;
+            const reached = effectiveLevel >= lv.level;
             const isSelected = activeInfoLevel === lv.level;
             return (
               <button
@@ -649,12 +727,12 @@ export default function PerfilFinancieroPage() {
           </div>
           <span
             className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-              stats.level >= activeInfoMeta.level
+              effectiveLevel >= activeInfoMeta.level
                 ? 'bg-[var(--acc-soft-bg)] text-[var(--acc-soft-text)]'
                 : 'bg-slate-200/70 text-slate-500'
             }`}
           >
-            {stats.level >= activeInfoMeta.level ? 'Activo' : 'Bloqueado'}
+            {effectiveLevel >= activeInfoMeta.level ? 'Activo' : 'Bloqueado'}
           </span>
         </div>
 
@@ -670,7 +748,7 @@ export default function PerfilFinancieroPage() {
       </section>
 
       {/* Bottom Half: Progressive "Esto es lo que te define" */}
-      <section className="space-y-4 pt-1">
+      <section data-tour="perfil-traits" className="space-y-4 pt-1">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-lg font-extrabold tracking-tight text-slate-900">
             {firstName}, esto es lo que te define
@@ -757,7 +835,7 @@ export default function PerfilFinancieroPage() {
         </div>
 
         {/* Nivel 2 — Patrones de consumo */}
-        {stats.level >= 2 ? (
+        {effectiveLevel >= 2 ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-bold text-slate-700">
@@ -835,7 +913,7 @@ export default function PerfilFinancieroPage() {
         )}
 
         {/* Nivel 3 — Ahorro y moneda */}
-        {stats.level >= 3 ? (
+        {effectiveLevel >= 3 ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-bold text-slate-700">
@@ -911,7 +989,7 @@ export default function PerfilFinancieroPage() {
         )}
 
         {/* Nivel 4 — Perfil avanzado */}
-        {stats.level >= 4 ? (
+        {effectiveLevel >= 4 ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-bold text-slate-700">
@@ -969,25 +1047,13 @@ export default function PerfilFinancieroPage() {
         )}
       </section>
 
-      <HelpSheet
-        open={helpOpen}
-        onClose={() => setHelpOpen(false)}
-        title="¿Cómo funciona tu Perfil?"
-        items={[
-          {
-            heading: 'Foto y nombre personal',
-            text: 'Toca el círculo superior para elegir una foto, o toca tu nombre (o el menú de tres puntos arriba) para cambiar cómo aparece en toda la app.',
-          },
-          {
-            heading: 'Niveles progresivos',
-            text: 'Cada movimiento que registras (ingreso, egreso o transferencia) suma +1 automáticamente para subir de nivel: Nivel 1 (0+), Nivel 2 (10+), Nivel 3 (25+) y Nivel 4 (50+).',
-          },
-          {
-            heading: 'Lo que te define',
-            text: 'Cada nivel desbloquea nuevos análisis reales de tus hábitos. En Nivel 1 ya puedes ver tu porcentaje de comida fuera, tu nivel de gasto nocturno y cada cuánto compras.',
-          },
-        ]}
-      />
+      {helpOpen && (
+        <SpotlightTour
+          open={helpOpen}
+          onClose={() => setHelpOpen(false)}
+          steps={perfilTourSteps}
+        />
+      )}
 
       {/* Editar nombre bottom-sheet modal */}
       {nameModalOpen && (

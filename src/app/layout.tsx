@@ -20,14 +20,14 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Finance — Control Multimoneda',
+  title: 'Finanshin — Control Multimoneda',
   description:
     'Control financiero multimoneda para Venezuela (VES, USD, EUR, USDT) con tasas en vivo, presupuestos, metas y dictado por voz, 100% gratis y sin límites.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Finance',
+    title: 'Finanshin',
   },
   icons: {
     icon: '/icon-192.png',

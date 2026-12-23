@@ -46,13 +46,18 @@ export default function PresupuestosPage() {
   // Wizard state (4 steps matching 23_presupuesto_paso1.png -> summary)
   const [wizardOpen, setWizardOpen] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [period, setPeriod] = useState<'quincenal' | 'mensual'>('mensual');
+  const [period, setPeriod] = useState<'quincenal' | 'mensual' | 'personalizado'>('mensual');
   const [startDay, setStartDay] = useState<'1' | '15'>('1');
+  const [customPayDays, setCustomPayDays] = useState<number[]>([1, 15]);
+  const [newPayDayInput, setNewPayDayInput] = useState('');
   const [incomeType, setIncomeType] = useState<'fijos' | 'variables'>('fijos');
   const [selectedSources, setSelectedSources] = useState<Record<string, string>>({
     Salario: '',
   });
-  const [incomeInputCurrency, setIncomeInputCurrency] = useState<'USD' | 'VES'>('USD');
+  const [sourceCurrencies, setSourceCurrencies] = useState<Record<string, Currency>>({
+    Salario: 'USD',
+  });
+  const [customSourceName, setCustomSourceName] = useState('');
   const [savingsMode, setSavingsMode] = useState<'pct' | 'amount'>('pct');
   const [savingsPct, setSavingsPct] = useState(20);
   const [savingsDirectInput, setSavingsDirectInput] = useState('0');
@@ -123,24 +128,41 @@ export default function PresupuestosPage() {
     if (monthPlan) {
       setPeriod(monthPlan.period);
       setStartDay(monthPlan.startDay);
+      setCustomPayDays(
+        Array.isArray(monthPlan.customPayDays) && monthPlan.customPayDays.length > 0
+          ? monthPlan.customPayDays
+          : [1, 15]
+      );
       setIncomeType(monthPlan.incomeType);
       const srcMap: Record<string, string> = {};
+      const currMap: Record<string, Currency> = {};
       for (const s of monthPlan.incomeSources) {
-        srcMap[s.name] = s.amountUsd > 0 ? String(s.amountUsd) : '';
+        const cur: Currency = s.currency || 'USD';
+        const amt =
+          s.originalAmount !== undefined && s.originalAmount > 0
+            ? s.originalAmount
+            : s.amountUsd > 0
+            ? s.amountUsd
+            : 0;
+        srcMap[s.name] = amt > 0 ? String(amt) : '';
+        currMap[s.name] = cur;
       }
       setSelectedSources(Object.keys(srcMap).length > 0 ? srcMap : { Salario: '' });
-      setIncomeInputCurrency('USD');
+      setSourceCurrencies(Object.keys(currMap).length > 0 ? currMap : { Salario: 'USD' });
       setSavingsPct(monthPlan.savingsPct);
       setSavingsDirectInput(String(monthPlan.savingsAmountUsd || 0));
     } else {
       setPeriod('mensual');
       setStartDay('1');
+      setCustomPayDays([1, 15]);
       setIncomeType('fijos');
       setSelectedSources({ Salario: '' });
-      setIncomeInputCurrency('USD');
+      setSourceCurrencies({ Salario: 'USD' });
       setSavingsPct(20);
       setSavingsDirectInput('0');
     }
+    setNewPayDayInput('');
+    setCustomSourceName('');
 
     const allocMap: Record<string, string> = {};
     for (const b of monthBudgets) {
@@ -153,19 +175,26 @@ export default function PresupuestosPage() {
     setWizardOpen(true);
   };
 
-  // Wizard computed totals
+  // Wizard computed totals (each source converted from its own currency)
   const expectedIncomeUsd = useMemo(() => {
     let sum = 0;
-    for (const val of Object.values(selectedSources)) {
+    for (const [name, val] of Object.entries(selectedSources)) {
       const raw = Number.parseFloat((val || '').replace(',', '.')) || 0;
       if (raw <= 0) continue;
+      const srcCurr: Currency = sourceCurrencies[name] || 'USD';
       sum +=
-        incomeInputCurrency === 'VES'
-          ? convertAmount(raw, 'VES', 'USD', rates, 'bcv')
-          : raw;
+        srcCurr === 'USD'
+          ? raw
+          : convertAmount(
+              raw,
+              srcCurr,
+              'USD',
+              rates,
+              srcCurr === 'USDT' ? 'usdt' : 'bcv'
+            );
     }
     return Number(sum.toFixed(2));
-  }, [selectedSources, incomeInputCurrency, rates]);
+  }, [selectedSources, sourceCurrencies, rates]);
 
   const computedSavingsUsd = useMemo(() => {
     if (savingsMode === 'amount') {
@@ -278,11 +307,25 @@ export default function PresupuestosPage() {
       const sourcesArr = Object.entries(selectedSources)
         .map(([name, val]) => {
           const raw = Number.parseFloat((val || '').replace(',', '.')) || 0;
+          const srcCurr: Currency = sourceCurrencies[name] || 'USD';
           const amountUsd =
-            incomeInputCurrency === 'VES'
-              ? Number(convertAmount(raw, 'VES', 'USD', rates, 'bcv').toFixed(2))
-              : raw;
-          return { name, amountUsd };
+            srcCurr === 'USD'
+              ? raw
+              : Number(
+                  convertAmount(
+                    raw,
+                    srcCurr,
+                    'USD',
+                    rates,
+                    srcCurr === 'USDT' ? 'usdt' : 'bcv'
+                  ).toFixed(2)
+                );
+          return {
+            name,
+            amountUsd,
+            originalAmount: raw,
+            currency: srcCurr,
+          };
         })
         .filter((s) => s.name.trim());
 
@@ -290,6 +333,10 @@ export default function PresupuestosPage() {
         monthKey,
         period,
         startDay,
+        customPayDays:
+          period === 'personalizado'
+            ? [...customPayDays].sort((a, b) => a - b)
+            : undefined,
         incomeType,
         incomeSources: sourcesArr,
         expectedIncomeUsd,
@@ -815,14 +862,14 @@ export default function PresupuestosPage() {
 
                 <div
                   data-tour="wizard-period"
-                  className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 grid grid-cols-2"
+                  className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 grid grid-cols-3"
                 >
-                  {(['quincenal', 'mensual'] as const).map((p) => (
+                  {(['quincenal', 'mensual', 'personalizado'] as const).map((p) => (
                     <button
                       key={p}
                       type="button"
                       onClick={() => setPeriod(p)}
-                      className={`py-2.5 rounded-full text-sm font-semibold capitalize transition ${
+                      className={`py-2.5 rounded-full text-xs font-semibold capitalize transition ${
                         period === p
                           ? 'bg-white dark:bg-[#27272A] text-slate-900 dark:text-white shadow-sm'
                           : 'text-slate-500 dark:text-zinc-400'
@@ -833,30 +880,91 @@ export default function PresupuestosPage() {
                   ))}
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    DÍA DE INICIO
-                  </label>
-                  <div
-                    data-tour="wizard-start-day"
-                    className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 grid grid-cols-2"
-                  >
-                    {(['1', '15'] as const).map((d) => (
+                {period === 'personalizado' ? (
+                  <div className="space-y-3 rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 p-4">
+                    <div className="space-y-0.5">
+                      <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                        DÍAS DE COBRO EN EL MES (1–31)
+                      </label>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                        Agrega todas las fechas en que recibes pagos (ej. 4 fechas distintas al mes).
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {customPayDays
+                        .slice()
+                        .sort((a, b) => a - b)
+                        .map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => {
+                              if (customPayDays.length <= 1) return;
+                              setCustomPayDays((prev) => prev.filter((x) => x !== d));
+                            }}
+                            className="px-3 py-1.5 rounded-full bg-[var(--acc-soft-bg)] text-[var(--acc-soft-text)] text-xs font-extrabold inline-flex items-center gap-1.5"
+                          >
+                            <span>Día {d}</span>
+                            {customPayDays.length > 1 && <span className="opacity-70">×</span>}
+                          </button>
+                        ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        max={31}
+                        inputMode="numeric"
+                        value={newPayDayInput}
+                        onChange={(e) => setNewPayDayInput(e.target.value)}
+                        placeholder="Día (1 a 31)"
+                        className="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] border border-slate-200 dark:border-white/10 text-xs font-bold"
+                      />
                       <button
-                        key={d}
                         type="button"
-                        onClick={() => setStartDay(d)}
-                        className={`py-2.5 rounded-full text-sm font-semibold transition ${
-                          startDay === d
-                            ? 'bg-white dark:bg-[#27272A] text-slate-900 dark:text-white shadow-sm'
-                            : 'text-slate-500 dark:text-zinc-400'
-                        }`}
+                        onClick={() => {
+                          const d = Number.parseInt(newPayDayInput, 10);
+                          if (!Number.isFinite(d) || d < 1 || d > 31) {
+                            showToast('Ingresa un día válido entre 1 y 31.', 'warning');
+                            return;
+                          }
+                          if (!customPayDays.includes(d)) {
+                            setCustomPayDays((prev) => [...prev, d].sort((a, b) => a - b));
+                          }
+                          setNewPayDayInput('');
+                        }}
+                        className="px-4 py-2 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold"
                       >
-                        Día {d}
+                        + Agregar
                       </button>
-                    ))}
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      DÍA DE INICIO
+                    </label>
+                    <div
+                      data-tour="wizard-start-day"
+                      className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 grid grid-cols-2"
+                    >
+                      {(['1', '15'] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setStartDay(d)}
+                          className={`py-2.5 rounded-full text-sm font-semibold transition ${
+                            startDay === d
+                              ? 'bg-white dark:bg-[#27272A] text-slate-900 dark:text-white shadow-sm'
+                              : 'text-slate-500 dark:text-zinc-400'
+                          }`}
+                        >
+                          Día {d}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="border-t border-slate-200/70 dark:border-white/10 pt-5 space-y-2">
                   <h3 className="text-2xl font-extrabold tracking-tight">
@@ -899,29 +1007,8 @@ export default function PresupuestosPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase text-slate-400">
-                    MONEDA DE INGRESO
-                  </span>
-                  <div
-                    data-tour="wizard-currency"
-                    className="rounded-full bg-slate-200/80 dark:bg-[#141416] p-1 inline-flex"
-                  >
-                    {(['USD', 'VES'] as const).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setIncomeInputCurrency(c)}
-                        className={`px-3 py-1 rounded-full text-xs font-bold ${
-                          incomeInputCurrency === c
-                            ? 'bg-white dark:bg-[#27272A] shadow-sm'
-                            : 'text-slate-500'
-                        }`}
-                      >
-                        {c}
-                      </button>
-                    ))}
-                  </div>
+                <div data-tour="wizard-currency" className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                  Cada fuente o negocio puede tener su propia moneda (USD, Bs, USDT o EUR).
                 </div>
 
                 <div data-tour="wizard-sources" className="space-y-4">
@@ -942,6 +1029,7 @@ export default function PresupuestosPage() {
                             }
                             return copy;
                           });
+                          setSourceCurrencies((prev) => (src in prev ? prev : { ...prev, [src]: 'USD' }));
                         }}
                         className={`px-4 py-2 rounded-full text-xs font-bold border transition ${
                           active
@@ -956,40 +1044,122 @@ export default function PresupuestosPage() {
                   })}
                 </div>
 
+                {/* Add custom business/source name */}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={customSourceName}
+                    onChange={(e) => setCustomSourceName(e.target.value)}
+                    placeholder="Agregar otro negocio o fuente..."
+                    className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-xs font-semibold"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = customSourceName.trim();
+                      if (!clean) return;
+                      setSelectedSources((prev) => (clean in prev ? prev : { ...prev, [clean]: '' }));
+                      setSourceCurrencies((prev) => (clean in prev ? prev : { ...prev, [clean]: 'USD' }));
+                      setCustomSourceName('');
+                    }}
+                    className="px-3.5 py-2.5 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold shrink-0"
+                  >
+                    + Añadir
+                  </button>
+                </div>
+
                 <div className="space-y-3">
-                  {Object.entries(selectedSources).map(([src, val]) => (
-                    <div
-                      key={src}
-                      className="rounded-2xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-4 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span className="w-8 h-8 rounded-full bg-[var(--acc-soft-bg)] text-[var(--acc-soft-text)] flex items-center justify-center">
-                          <Wallet className="w-4 h-4" />
-                        </span>
-                        <span className="text-sm font-bold">{src}</span>
+                  {Object.entries(selectedSources).map(([src, val]) => {
+                    const srcCurr: Currency = sourceCurrencies[src] || 'USD';
+                    const rawNum = Number.parseFloat((val || '').replace(',', '.')) || 0;
+                    const eqUsd =
+                      srcCurr === 'USD'
+                        ? rawNum
+                        : convertAmount(
+                            rawNum,
+                            srcCurr,
+                            'USD',
+                            rates,
+                            srcCurr === 'USDT' ? 'usdt' : 'bcv'
+                          );
+                    return (
+                      <div
+                        key={src}
+                        className="rounded-2xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-8 h-8 rounded-full bg-[var(--acc-soft-bg)] text-[var(--acc-soft-text)] flex items-center justify-center shrink-0">
+                              <Wallet className="w-4 h-4" />
+                            </span>
+                            <span className="text-sm font-bold truncate">{src}</span>
+                          </div>
+                          {Object.keys(selectedSources).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedSources((prev) => {
+                                  const copy = { ...prev };
+                                  delete copy[src];
+                                  return copy;
+                                });
+                              }}
+                              className="p-1 text-slate-400 hover:text-rose-500"
+                              aria-label="Quitar fuente"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <div className="rounded-xl bg-slate-100 dark:bg-[#1D1D20] p-0.5 inline-flex shrink-0">
+                            {(['USD', 'VES', 'USDT', 'EUR'] as const).map((c) => (
+                              <button
+                                key={c}
+                                type="button"
+                                onClick={() =>
+                                  setSourceCurrencies((prev) => ({ ...prev, [src]: c }))
+                                }
+                                className={`px-2 py-1.5 rounded-lg text-[10px] font-extrabold transition ${
+                                  srcCurr === c
+                                    ? 'bg-white dark:bg-[#27272A] text-slate-900 dark:text-white shadow-sm'
+                                    : 'text-slate-500 dark:text-zinc-400'
+                                }`}
+                              >
+                                {c === 'VES' ? 'Bs' : c}
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder={`Monto (${srcCurr})`}
+                            value={val}
+                            onChange={(e) => {
+                              const next = e.target.value;
+                              if (next !== '' && Number.parseFloat(next.replace(',', '.')) < 0) {
+                                return;
+                              }
+                              setIncomeError(false);
+                              setSelectedSources((prev) => ({ ...prev, [src]: next }));
+                            }}
+                            className={`flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] border text-right text-sm font-bold tabular-nums ${
+                              incomeError && expectedIncomeUsd <= 0
+                                ? 'border-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-200'
+                                : 'border-slate-200 dark:border-white/10'
+                            }`}
+                          />
+                        </div>
+                        {rawNum > 0 && srcCurr !== 'USD' && (
+                          <div className="text-[11px] text-right text-slate-400 tabular-nums">
+                            ≈ {formatCurrency(eqUsd, 'USD')}
+                          </div>
+                        )}
                       </div>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        placeholder={`Monto (${incomeInputCurrency})`}
-                        value={val}
-                        onChange={(e) => {
-                          const next = e.target.value;
-                          if (next !== '' && Number.parseFloat(next.replace(',', '.')) < 0) {
-                            return;
-                          }
-                          setIncomeError(false);
-                          setSelectedSources((prev) => ({ ...prev, [src]: next }));
-                        }}
-                        className={`w-36 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] border text-right text-sm font-bold tabular-nums ${
-                          incomeError && expectedIncomeUsd <= 0
-                            ? 'border-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-200'
-                            : 'border-slate-200 dark:border-white/10'
-                        }`}
-                      />
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div className="rounded-2xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/5 p-4 flex items-center justify-between">

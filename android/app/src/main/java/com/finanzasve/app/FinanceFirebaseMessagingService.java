@@ -1,6 +1,7 @@
 package com.finanzasve.app;
 
 import android.content.Context;
+import android.os.PowerManager;
 import androidx.annotation.NonNull;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
@@ -18,6 +19,27 @@ public class FinanceFirebaseMessagingService extends FirebaseMessagingService {
     public void onMessageReceived(@NonNull RemoteMessage remoteMessage) {
         super.onMessageReceived(remoteMessage);
         Context appCtx = getApplicationContext();
+        PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
+        PowerManager.WakeLock wl = pm != null
+            ? pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "finanshin:fcm_push")
+            : null;
+        if (wl != null) {
+            try {
+                wl.acquire(8000L);
+            } catch (Exception ignored) {}
+        }
+        try {
+            handleMessage(appCtx, remoteMessage);
+        } finally {
+            if (wl != null) {
+                try {
+                    if (wl.isHeld()) wl.release();
+                } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private void handleMessage(Context appCtx, RemoteMessage remoteMessage) {
         Map<String, String> data = remoteMessage.getData();
 
         String type = data != null ? data.get("type") : null;

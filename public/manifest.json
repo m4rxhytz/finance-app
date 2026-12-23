@@ -1,6 +1,6 @@
 {
-  "name": "Finance — Control Multimoneda",
-  "short_name": "Finance",
+  "name": "Finanshin — Control Multimoneda",
+  "short_name": "Finanshin",
   "description": "Control financiero multimoneda para Venezuela (VES, USD, EUR, USDT) con tasas en vivo, presupuestos, metas, dictado por voz e IA, 100% gratis y sin límites.",
   "start_url": "/",
   "display": "standalone",

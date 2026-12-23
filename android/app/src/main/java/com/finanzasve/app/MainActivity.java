@@ -1,9 +1,11 @@
 package com.finanzasve.app;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -18,7 +20,10 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.splashscreen.SplashScreen;
@@ -33,6 +38,7 @@ public class MainActivity extends BridgeActivity {
     private View splashOverlay;
     private ImageView splashLogoView;
     private boolean splashHidden = false;
+    private String pendingLaunchAction = "";
 
     private boolean isSavedDarkTheme() {
         try {
@@ -80,6 +86,170 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private class ExternalAppBridge {
+        @JavascriptInterface
+        public boolean openBinancePay() {
+            try {
+                PackageManager pm = getPackageManager();
+                String[] pkgs = new String[] { "com.binance.dev", "com.binance.us" };
+                for (String pkg : pkgs) {
+                    Intent deep = new Intent(Intent.ACTION_VIEW, Uri.parse("bnc://app.binance.com/payment/send"));
+                    deep.setPackage(pkg);
+                    deep.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (deep.resolveActivity(pm) != null) {
+                        startActivity(deep);
+                        return true;
+                    }
+                    Intent launch = pm.getLaunchIntentForPackage(pkg);
+                    if (launch != null) {
+                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(launch);
+                        return true;
+                    }
+                }
+                Intent web = new Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://www.binance.com/es/my/wallet/account/payment/send")
+                );
+                web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(web);
+                return false;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean openExternalUrl(String url) {
+            if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) {
+                return false;
+            }
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+    }
+
+    private class BiometricJsBridge {
+        @JavascriptInterface
+        public boolean isAvailable() {
+            try {
+                BiometricManager bm = BiometricManager.from(MainActivity.this);
+                int status = bm.canAuthenticate(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG
+                        | BiometricManager.Authenticators.BIOMETRIC_WEAK
+                );
+                return status == BiometricManager.BIOMETRIC_SUCCESS;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void authenticate(String title, String subtitle) {
+            final String safeTitle = (title != null && !title.trim().isEmpty())
+                ? title.trim()
+                : "Desbloquear Finanshin";
+            final String safeSub = (subtitle != null && !subtitle.trim().isEmpty())
+                ? subtitle.trim()
+                : "Confirma tu huella para continuar";
+            runOnUiThread(() -> {
+                try {
+                    java.util.concurrent.Executor executor = ContextCompat.getMainExecutor(MainActivity.this);
+                    BiometricPrompt prompt = new BiometricPrompt(
+                        MainActivity.this,
+                        executor,
+                        new BiometricPrompt.AuthenticationCallback() {
+                            @Override
+                            public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                                dispatchBiometricResult(true, "");
+                            }
+
+                            @Override
+                            public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                                dispatchBiometricResult(false, errString.toString());
+                            }
+
+                            @Override
+                            public void onAuthenticationFailed() {
+                                // Prompt stays open so the user can retry
+                            }
+                        }
+                    );
+                    BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                        .setTitle(safeTitle)
+                        .setSubtitle(safeSub)
+                        .setNegativeButtonText("Cancelar")
+                        .setAllowedAuthenticators(
+                            BiometricManager.Authenticators.BIOMETRIC_STRONG
+                                | BiometricManager.Authenticators.BIOMETRIC_WEAK
+                        )
+                        .build();
+                    prompt.authenticate(info);
+                } catch (Exception e) {
+                    dispatchBiometricResult(false, "No se pudo iniciar el lector de huellas.");
+                }
+            });
+        }
+    }
+
+    private void dispatchBiometricResult(boolean ok, String message) {
+        try {
+            if (getBridge() == null || getBridge().getWebView() == null) return;
+            String escaped = message == null ? "" : message
+                .replace("\\", "\\\\")
+                .replace("'", "\\'")
+                .replace("\n", " ");
+            String js = "window.__financeBiometricCallback && window.__financeBiometricCallback("
+                + (ok ? "true" : "false") + ", '" + escaped + "');";
+            getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
+        } catch (Exception ignored) {}
+    }
+
+    private class LaunchActionBridge {
+        @JavascriptInterface
+        public String consumePendingAction() {
+            String act = pendingLaunchAction == null ? "" : pendingLaunchAction;
+            pendingLaunchAction = "";
+            return act;
+        }
+    }
+
+    private void captureIntentAction(Intent intent, boolean dispatchImmediately) {
+        if (intent == null) return;
+        String action = intent.getStringExtra("open_action");
+        if (action == null || action.trim().isEmpty()) return;
+        pendingLaunchAction = action.trim();
+        intent.removeExtra("open_action");
+        if (dispatchImmediately && getBridge() != null && getBridge().getWebView() != null) {
+            final String safe = pendingLaunchAction.replace("'", "");
+            String js = "window.__financeOnNativeAction && window.__financeOnNativeAction('" + safe + "');";
+            getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureIntentAction(intent, true);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        new Thread(() -> {
+            try {
+                RatesSyncHelper.ensureFcmTopicsSubscribed(getApplicationContext());
+            } catch (Exception ignored) {}
+        }, "finanshin-fcm-check").start();
+    }
+
     private void hideSplashOverlay() {
         if (splashHidden) return;
         splashHidden = true;
@@ -123,6 +293,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(RatesNotifyPlugin.class);
         super.onCreate(savedInstanceState);
+        captureIntentAction(getIntent(), false);
 
         final boolean initialDark = isSavedDarkTheme();
 
@@ -211,6 +382,9 @@ public class MainActivity extends BridgeActivity {
                 webView.getSettings().setGeolocationEnabled(false);
                 webView.addJavascriptInterface(new SplashJsBridge(), "FinanceSplash");
                 webView.addJavascriptInterface(new ThemeJsBridge(), "FinanceTheme");
+                webView.addJavascriptInterface(new ExternalAppBridge(), "FinanceExternal");
+                webView.addJavascriptInterface(new BiometricJsBridge(), "FinanceBiometric");
+                webView.addJavascriptInterface(new LaunchActionBridge(), "FinanceLaunch");
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     webView.setForceDarkAllowed(false);
                 }

@@ -15,6 +15,9 @@ import {
   Database,
   Download,
   ExternalLink,
+  Fingerprint,
+  FlaskConical,
+  Globe,
   Heart,
   Info,
   KeyRound,
@@ -92,6 +95,8 @@ type ActiveSection =
   | 'perfil'
   | 'seguridad'
   | 'apariencia'
+  | 'idioma'
+  | 'beta'
   | 'monedas'
   | 'notificaciones'
   | 'uso'
@@ -116,6 +121,9 @@ function AjustesContent() {
     canInstallPwa,
     installPwa,
     cloudUser,
+    isCloudAdmin,
+    isBetaTester,
+    refreshBetaStatus,
   } = useApp();
 
   const [search, setSearch] = useState('');
@@ -128,6 +136,8 @@ function AjustesContent() {
   const [profileSaved, setProfileSaved] = useState(false);
 
   const [pinInput, setPinInput] = useState(settings.pinCode || '');
+  const [betaCodeInput, setBetaCodeInput] = useState('');
+  const [betaBusy, setBetaBusy] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState(settings.geminiApiKey || '');
   const [testingKey, setTestingKey] = useState(false);
   const [keyStatus, setKeyStatus] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -479,6 +489,53 @@ function AjustesContent() {
             </button>
           )}
 
+          {matches('idioma language español ingles english') && (
+            <button
+              type="button"
+              onClick={() => setActiveSection('idioma')}
+              className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-white/5 transition"
+            >
+              <div className="flex items-center gap-3.5">
+                <Globe className="w-5 h-5 text-slate-700 dark:text-zinc-200" />
+                <div>
+                  <div className="text-sm font-bold">Idioma / Language</div>
+                  <div className="text-xs text-slate-500 dark:text-zinc-400">
+                    {settings.language === 'en' ? 'English' : 'Español (predeterminado)'}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </button>
+          )}
+
+          {matches('betatester beta tester codigo inventario acceso anticipado') && (
+            <button
+              type="button"
+              onClick={() => setActiveSection('beta')}
+              className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-white/5 transition"
+            >
+              <div className="flex items-center gap-3.5">
+                <FlaskConical className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <div>
+                  <div className="text-sm font-bold flex items-center gap-2">
+                    <span>Programa Betatester</span>
+                    {(isBetaTester || isCloudAdmin) && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-extrabold">
+                        Activo
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-zinc-400">
+                    {isBetaTester || isCloudAdmin
+                      ? 'Funciones anticipadas e Inventario'
+                      : 'Inscríbete con tu código de invitación'}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </button>
+          )}
+
           {matches('uso limites cuentas movimientos') && (
             <button
               type="button"
@@ -666,7 +723,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finance v7.7 · Nube Cifrada
+        Finanshin v8.0 · Nube Cifrada
       </div>
 
       {/* Focused Sub-Panel Modal */}
@@ -689,6 +746,10 @@ function AjustesContent() {
                   ? 'Seguridad'
                   : activeSection === 'apariencia'
                   ? 'Apariencia y Moneda'
+                  : activeSection === 'idioma'
+                  ? 'Idioma / Language'
+                  : activeSection === 'beta'
+                  ? 'Programa Betatester'
                   : activeSection === 'monedas'
                   ? 'Monedas del balance'
                   : activeSection === 'notificaciones'
@@ -809,6 +870,79 @@ function AjustesContent() {
                   />
                 </label>
 
+                <label className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer gap-3">
+                  <div>
+                    <div className="text-xs font-bold">Pedir PIN o huella al abrir la app</div>
+                    <div className="text-[11px] text-slate-400">
+                      Bloquea Finanshin cada vez que inicias
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.requireLockOnLaunch)}
+                    onChange={async (e) => {
+                      const want = e.target.checked;
+                      const hasPin = Boolean(settings.pinCode && settings.pinCode.length === 4);
+                      const hasBio = Boolean(settings.biometricEnabled);
+                      if (want && !hasPin && !hasBio) {
+                        showToast(
+                          'Primero guarda un PIN de 4 dígitos o activa tu huella dactilar.',
+                          'warning'
+                        );
+                        return;
+                      }
+                      await updateSettings({ requireLockOnLaunch: want });
+                      showToast(
+                        want ? 'Bloqueo al abrir activado' : 'Bloqueo al abrir desactivado',
+                        'success'
+                      );
+                    }}
+                    className="accent-[var(--acc-primary)] w-4 h-4 shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Fingerprint className="w-4 h-4 text-[var(--acc-text)] shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-xs font-bold">Usar lector de huellas</div>
+                      <div className="text-[11px] text-slate-400">
+                        Para desbloquear rápido o recuperar tu PIN
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.biometricEnabled)}
+                    onChange={async (e) => {
+                      const want = e.target.checked;
+                      if (want) {
+                        const bio =
+                          typeof window !== 'undefined'
+                            ? (
+                                window as unknown as {
+                                  FinanceBiometric?: { isAvailable?: () => boolean };
+                                }
+                              ).FinanceBiometric
+                            : undefined;
+                        if (bio?.isAvailable && !bio.isAvailable()) {
+                          showToast(
+                            'Este teléfono no tiene huella dactilar configurada.',
+                            'warning'
+                          );
+                          return;
+                        }
+                      }
+                      await updateSettings({ biometricEnabled: want });
+                      showToast(
+                        want ? 'Lector de huellas activado' : 'Lector de huellas desactivado',
+                        'success'
+                      );
+                    }}
+                    className="accent-[var(--acc-primary)] w-4 h-4 shrink-0"
+                  />
+                </label>
+
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-bold uppercase text-slate-400">
                     PIN local de acceso (opcional, 4 dígitos)
@@ -825,13 +959,183 @@ function AjustesContent() {
                     />
                     <button
                       type="button"
-                      onClick={() => updateSettings({ pinCode: pinInput })}
+                      onClick={async () => {
+                        if (pinInput.length > 0 && pinInput.length < 4) {
+                          showToast('El PIN debe tener exactamente 4 dígitos.', 'warning');
+                          return;
+                        }
+                        await updateSettings({ pinCode: pinInput });
+                        showToast(
+                          pinInput ? 'PIN guardado correctamente' : 'PIN eliminado',
+                          'success'
+                        );
+                      }}
                       className="px-4 py-2.5 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold"
                     >
                       Guardar
                     </button>
                   </div>
+                  <p className="text-[11px] text-slate-400 leading-snug pt-1">
+                    Si olvidas tu PIN, podrás restablecerlo con tu huella dactilar o la contraseña
+                    de tu Cuenta y Nube.
+                  </p>
                 </div>
+              </div>
+            )}
+
+            {activeSection === 'idioma' && (
+              <div className="space-y-3">
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Elige el idioma de la interfaz. Español se mantiene como predeterminado al instalar.
+                </p>
+                <div className="grid grid-cols-1 gap-2">
+                  {[
+                    { id: 'es' as const, title: 'Español', sub: 'Idioma predeterminado' },
+                    { id: 'en' as const, title: 'English', sub: 'English interface' },
+                  ].map((opt) => {
+                    const active = (settings.language || 'es') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={async () => {
+                          await updateSettings({ language: opt.id });
+                          showToast(
+                            opt.id === 'en' ? 'Language set to English' : 'Idioma: Español',
+                            'success'
+                          );
+                        }}
+                        className={`w-full rounded-2xl border px-4 py-3.5 flex items-center justify-between text-left transition ${
+                          active
+                            ? 'border-[var(--acc-border)] bg-[var(--acc-soft-bg)]/60'
+                            : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1D1D20]'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                            {opt.title}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                            {opt.sub}
+                          </div>
+                        </div>
+                        <span
+                          className={`w-5 h-5 rounded-full flex items-center justify-center border ${
+                            active
+                              ? 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)] border-transparent'
+                              : 'border-slate-300 dark:border-white/25'
+                          }`}
+                        >
+                          {active && <Check className="w-3 h-3" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {activeSection === 'beta' && (
+              <div className="space-y-4">
+                {isBetaTester || isCloudAdmin ? (
+                  <>
+                    <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 p-3.5 text-xs text-emerald-800 dark:text-emerald-200 space-y-1">
+                      <div className="font-extrabold flex items-center gap-1.5">
+                        <FlaskConical className="w-4 h-4" />
+                        <span>
+                          {isCloudAdmin
+                            ? 'Acceso completo de Betatester activo'
+                            : '¡Eres parte del Programa Betatester!'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] opacity-90 leading-snug">
+                        Tienes acceso anticipado a Inventario del hogar, la gráfica con espiral a
+                        120 fps y la prueba de niveles en Perfil.
+                      </p>
+                    </div>
+
+                    <label className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer gap-3">
+                      <div>
+                        <div className="text-xs font-bold">Mostrar pestaña Inventario</div>
+                        <div className="text-[11px] text-slate-400">
+                          Muestra u oculta Inventario en la barra inferior
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={settings.showInventoryTab !== false}
+                        onChange={async (e) => {
+                          await updateSettings({ showInventoryTab: e.target.checked });
+                          showToast(
+                            e.target.checked
+                              ? 'Pestaña Inventario visible'
+                              : 'Pestaña Inventario oculta',
+                            'success'
+                          );
+                        }}
+                        className="accent-[var(--acc-primary)] w-4 h-4 shrink-0"
+                      />
+                    </label>
+                  </>
+                ) : !cloudUser ? (
+                  <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-4 text-center space-y-3">
+                    <p className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+                      Para unirte al Programa Betatester primero inicia sesión en{' '}
+                      <strong>Cuenta y Nube</strong>.
+                    </p>
+                    <Link
+                      href="/cuenta-nube"
+                      className="inline-block px-4 py-2 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold"
+                    >
+                      Ir a Cuenta y Nube
+                    </Link>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!betaCodeInput.trim()) return;
+                      setBetaBusy(true);
+                      try {
+                        const cloudMod = await import('@/lib/cloud-service');
+                        const res = await cloudMod.redeemBetaTesterCode(betaCodeInput);
+                        if (res.ok) {
+                          setBetaCodeInput('');
+                          await refreshBetaStatus();
+                          await updateSettings({ isBetaTester: true, showInventoryTab: true });
+                          showToast('¡Bienvenido al Programa Betatester!', 'success', 3500);
+                        } else {
+                          showToast(res.error || 'Código inválido.', 'error');
+                        }
+                      } catch {
+                        showToast('No se pudo validar el código. Revisa tu conexión.', 'error');
+                      } finally {
+                        setBetaBusy(false);
+                      }
+                    }}
+                    className="space-y-3"
+                  >
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                      Ingresa tu código de invitación para desbloquear funciones anticipadas como{' '}
+                      <strong>Inventario</strong>, vista previa de niveles y mejoras experimentales.
+                    </p>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={betaCodeInput}
+                      onChange={(e) => setBetaCodeInput(e.target.value.trim())}
+                      placeholder="Código de invitación"
+                      className="w-full px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-[#1A1A1D] border border-slate-200 dark:border-white/10 text-sm font-bold tracking-widest text-center"
+                    />
+                    <button
+                      type="submit"
+                      disabled={betaBusy || !betaCodeInput.trim()}
+                      className="w-full py-3 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold disabled:opacity-50"
+                    >
+                      {betaBusy ? 'Verificando...' : 'Activar acceso Betatester'}
+                    </button>
+                  </form>
+                )}
               </div>
             )}
 

@@ -146,6 +146,12 @@ export interface AppSettings {
   hideOnLaunch?: boolean;
   notificationsEnabled?: boolean;
   pinCode?: string;
+  biometricEnabled?: boolean;
+  requireLockOnLaunch?: boolean;
+  language?: 'es' | 'en';
+  isBetaTester?: boolean;
+  showInventoryTab?: boolean;
+  firstLaunchHelpShown?: boolean;
   theme: 'light' | 'dark' | 'system';
   colorPalette?: ColorPalette;
   geminiApiKey: string;
@@ -182,10 +188,16 @@ export interface Budget {
 
 export interface BudgetPlan {
   monthKey: string;
-  period: 'quincenal' | 'mensual';
+  period: 'quincenal' | 'mensual' | 'personalizado';
   startDay: '1' | '15';
+  customPayDays?: number[];
   incomeType: 'fijos' | 'variables';
-  incomeSources: Array<{ name: string; amountUsd: number }>;
+  incomeSources: Array<{
+    name: string;
+    amountUsd: number;
+    originalAmount?: number;
+    currency?: Currency;
+  }>;
   expectedIncomeUsd: number;
   savingsPct: number;
   savingsAmountUsd: number;
@@ -281,5 +293,26 @@ export interface CreditCard {
   cutoffDay: number;
   dueDay: number;
   color: string;
+  createdAt: string;
+}
+
+export type InventoryCategory =
+  | 'pantry'
+  | 'fridge'
+  | 'cleaning'
+  | 'hygiene'
+  | 'home'
+  | 'other';
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  category: InventoryCategory;
+  quantity: number;
+  unit: string;
+  minQuantity: number;
+  location?: string;
+  note?: string;
+  updatedAt: string;
   createdAt: string;
 }

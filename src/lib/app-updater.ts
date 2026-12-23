@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '7.7';
+const FALLBACK_VERSION = '8.0';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -139,6 +139,66 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '8.0.0',
+    title: 'Finanshin v8.0',
+    publishedAt: '',
+    summary: 'Gran actualización: nuevo nombre Finanshin, seguridad con huella y PIN, barra flotante, menú circular animado, presupuestos personalizados y notificaciones renovadas.',
+    items: [
+      {
+        title: 'Nuevo nombre: Finanshin',
+        text: 'La app ahora se llama Finanshin con nuevo logo horizontal interno (mismo ícono en tu teléfono).',
+      },
+      {
+        title: 'Seguridad con huella y PIN',
+        text: 'Bloqueo opcional al abrir la app con PIN de 4 dígitos, lector de huellas dactilares y recuperación con huella o contraseña de Cuenta y Nube.',
+      },
+      {
+        title: 'Diseño renovado en Inicio',
+        text: 'Nueva barra inferior flotante, botón + con menú circular animado (incluye acceso al Asistente), botón de ayuda ? integrado y círculo de Ingresos siempre verde en modo oscuro.',
+      },
+      {
+        title: 'Efectivo USD a tasa USDT',
+        text: 'Los dólares en efectivo ahora se calculan automáticamente a tasa USDT en tus balances y cuentas.',
+      },
+      {
+        title: 'Gráfica mensual progresiva',
+        text: 'La gráfica de balance ahora avanza del día 1 hasta el final del mes según tus ingresos y egresos.',
+      },
+      {
+        title: 'Presupuestos personalizados',
+        text: 'Nueva opción de fechas de cobro personalizadas (N días al mes) y moneda independiente (USD, Bs, USDT o EUR) por cada fuente o negocio.',
+      },
+      {
+        title: 'Notificaciones mejoradas',
+        text: 'Nuevo diseño visual Tasa Actualizada con iconos de USD (BCV), USDT y EUR, mayor fiabilidad en segundo plano y aviso directo para analizar cuentas cuando aún no tienes bancos.',
+      },
+      {
+        title: 'Idioma, ayudas y respaldos',
+        text: 'Selector de idioma Español/English en Configuración, guía interactiva en Cuenta y Nube y Perfil, copia cifrada que reemplaza la anterior y mejoras en Apoya al creador (WhatsApp directo y Binance ID).',
+      },
+      {
+        title: 'Programa Betatester e Inventario',
+        text: 'Nuevo acceso anticipado para probar funciones en desarrollo como el control de inventario del hogar.',
+      },
+    ],
+  },
+  {
+    version: '7.7.1',
+    title: 'Finance v7.7.1',
+    publishedAt: '',
+    summary: 'Mejoras en Apoya al creador: ahora copiar el Binance ID abre automáticamente la app de Binance y los enlaces de apoyo se abren de forma nativa.',
+    items: [
+      {
+        title: 'Apoya al creador',
+        text: 'Nuevos métodos activos (Binance ID y Ko-fi) en orden mejorado.',
+      },
+      {
+        title: 'Acceso directo a Binance',
+        text: 'Al pulsar Copiar y abrir en Binance ID se copia el identificador y se abre directamente la app de Binance para realizar el aporte.',
+      },
+    ],
+  },
   {
     version: '7.7.0',
     title: 'Finance v7.7 — Tema oscuro (primera muestra)',

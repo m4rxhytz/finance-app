@@ -54,6 +54,7 @@ import {
   type RemoteConfigRecord,
   type UserFeedbackRecord,
 } from '@/lib/cloud-service';
+import { isInappropriateFeedback } from '@/lib/content-filter';
 import { fetchLiveRatesClient } from '@/lib/rates';
 import { notifyAdminMessageNative } from '@/lib/rates-sync-native';
 import { SUPPORT_CONFIG, type SupportMethod } from '@/lib/support-config';
@@ -88,6 +89,7 @@ export default function AdminPage() {
   const [notifications, setNotifications] = useState<AdminNotificationRecord[]>([]);
   const [feedback, setFeedback] = useState<UserFeedbackRecord[]>([]);
   const [feedbackFilter, setFeedbackFilter] = useState<'all' | 'pending' | 'in_progress' | 'resolved'>('all');
+  const [hideFlagged, setHideFlagged] = useState(true);
   const [feedbackNotes, setFeedbackNotes] = useState<Record<string, string>>({});
 
   // Remote config state (Apoyo + Sistema)
@@ -191,15 +193,35 @@ export default function AdminPage() {
     loadAll();
   }, [loadAll]);
 
+  const flaggedCount = useMemo(
+    () =>
+      feedback.filter(
+        (f) => f.is_flagged || isInappropriateFeedback(`${f.title} ${f.message}`)
+      ).length,
+    [feedback]
+  );
+
   const pendingFeedbackCount = useMemo(
-    () => feedback.filter((f) => f.status === 'pending').length,
+    () =>
+      feedback.filter(
+        (f) =>
+          f.status === 'pending' &&
+          !f.is_flagged &&
+          !isInappropriateFeedback(`${f.title} ${f.message}`)
+      ).length,
     [feedback]
   );
 
   const filteredFeedback = useMemo(() => {
-    if (feedbackFilter === 'all') return feedback;
-    return feedback.filter((f) => f.status === feedbackFilter);
-  }, [feedback, feedbackFilter]);
+    return feedback.filter((f) => {
+      const flagged = Boolean(
+        f.is_flagged || isInappropriateFeedback(`${f.title} ${f.message}`)
+      );
+      if (hideFlagged && flagged) return false;
+      if (feedbackFilter === 'all') return true;
+      return f.status === feedbackFilter;
+    });
+  }, [feedback, feedbackFilter, hideFlagged]);
 
   const dailySignups = stats?.daily_signups ?? [];
   const maxSignup = useMemo(
@@ -660,7 +682,14 @@ export default function AdminPage() {
                     className="py-2 flex items-center justify-between text-xs gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900 truncate">{u.display_name}</div>
+                      <div className="font-bold text-slate-900 truncate flex items-center gap-1.5">
+                        <span className="truncate">{u.display_name}</span>
+                        {u.is_beta_tester && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-extrabold shrink-0">
+                            Beta
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[10px] text-slate-400">
                         {u.platform} · {new Date(u.last_seen_at).toLocaleDateString('es-VE')}
                       </div>
@@ -679,6 +708,28 @@ export default function AdminPage() {
       {/* ===== TAB 2: REPORTES ===== */}
       {tab === 'reportes' && (
         <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white border border-slate-200/80 px-3.5 py-2.5">
+            <div className="text-[11px] font-semibold text-slate-600">
+              Filtro automático de textos fuera de lugar
+              {flaggedCount > 0 && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">
+                  {flaggedCount} filtrado(s)
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setHideFlagged((v) => !v)}
+              className={`px-3 py-1 rounded-full text-[10px] font-bold shrink-0 transition ${
+                hideFlagged
+                  ? 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)]'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {hideFlagged ? 'Ocultando' : 'Mostrando'}
+            </button>
+          </div>
+
           <div className="grid grid-cols-4 gap-1.5">
             {[
               { id: 'all', label: 'Todos' },

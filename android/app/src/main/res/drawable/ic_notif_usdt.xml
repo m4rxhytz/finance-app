@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Tether green circle badge -->
+    <path
+        android:fillColor="#26A17B"
+        android:pathData="M12,1A11,11 0 1,1 12,23A11,11 0 1,1 12,1Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.2,11.8V10.1H16.8V7.6H7.2V10.1H10.8V11.8C8.2,11.9 6.3,12.4 6.3,13C6.3,13.6 8.2,14.1 10.8,14.2V18.2H13.2V14.2C15.8,14.1 17.7,13.6 17.7,13C17.7,12.4 15.8,11.9 13.2,11.8ZM13.2,13.8C12.8,13.8 12.4,13.8 12,13.8C11.6,13.8 11.2,13.8 10.8,13.8C8.8,13.7 7.4,13.3 7.4,13C7.4,12.7 8.8,12.3 10.8,12.2V13.4C11.2,13.4 11.6,13.4 12,13.4C12.4,13.4 12.8,13.4 13.2,13.4V12.2C15.2,12.3 16.6,12.7 16.6,13C16.6,13.3 15.2,13.7 13.2,13.8Z" />
+</vector>

@@ -49,6 +49,8 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 
 | Versión | Tag | Descripción |
 | --- | --- | --- |
+| **Finanshin v8.0** | `v8.0.0` | Nuevo nombre **Finanshin** con logo horizontal actualizado, seguridad real con PIN y lector de huellas (recuperable con huella o Cuenta y Nube), barra flotante, menú circular animado en `+` (con Asistente incluido), dólar en efectivo a tasa USDT, gráfica mensual progresiva, presupuestos con fechas de cobro personalizadas y moneda por fuente, notificaciones *Tasa Actualizada* con iconos de USD/USDT/EUR, selector de idioma (Español/English), guías en *Cuenta y Nube* y *Perfil*, reemplazo automático de copia cifrada, *Apoya al creador* estilizado con compartir por WhatsApp y acceso anticipado *Betatester*. |
+| **Finance v7.7.1** | `v7.7.1` | Mejoras en *Apoya al creador*: nuevos métodos activos (*Binance ID* y *Ko-fi*) en orden mejorado, apertura directa de la app de Binance al pulsar *Copiar y abrir* y apertura nativa de enlaces externos. |
 | **Finance v7.7** | `v7.7.0` | Primera muestra para la versión de tema oscuro: dos pestañas en *Configuración → Apariencia* (*Tema claro* predeterminado al instalar y *Tema oscuro*), con adaptación automática de barras del sistema, modales, selectores y pantalla de carga. |
 | **Finance v7.6** | `v7.6.0` | Notificación automática cuando un reporte enviado queda resuelto (con historial de estado), reportes vinculados a *Cuenta y Nube* y *Perfil* unificado con *Cuenta y Nube* manteniendo *Nombre y apellido*. |
 | **Finance v7.5.2** | `v7.5.2` | Se arreglaron bugs. |

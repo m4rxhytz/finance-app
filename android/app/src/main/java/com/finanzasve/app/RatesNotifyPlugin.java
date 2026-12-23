@@ -199,4 +199,16 @@ public class RatesNotifyPlugin extends Plugin {
             }
         }).start();
     }
+
+    @PluginMethod
+    public void notifyBankScanReminder(PluginCall call) {
+        try {
+            boolean notified = RatesSyncHelper.postBankScanReminder(getContext().getApplicationContext());
+            JSObject ret = new JSObject();
+            ret.put("notified", notified);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Error al mostrar recordatorio: " + e.getMessage(), e);
+        }
+    }
 }

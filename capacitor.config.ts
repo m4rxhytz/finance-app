@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.financeve.app',
-  appName: 'Finance',
+  appName: 'Finanshin',
   webDir: 'out',
   plugins: {
     CapacitorHttp: {

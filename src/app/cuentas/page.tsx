@@ -22,6 +22,7 @@ import {
   convertAccountsToUsdAtRate,
   convertAmount,
   formatCurrency,
+  isCashUsdAccount,
 } from '@/lib/rates';
 import type { Account, BalanceRatePill, Currency } from '@/types/finance';
 
@@ -107,20 +108,23 @@ function CuentasContent() {
     return copy;
   }, [accounts, currFilter, sortMode, balances, rates]);
 
-  // Top hero balance always rendered in USD ($), calculated using ratePill (USD/EUR/USDT)
+  // Top hero balance always rendered in USD ($), with physical cash USD valued at USDT rate
   const totalBalanceUsd = useMemo(() => {
     let ves = 0;
     let usd = 0;
+    let cashUsd = 0;
     let usdt = 0;
     let eur = 0;
     for (const acc of filteredAccounts) {
       const bal = balances[acc.id] ?? 0;
       if (acc.currency === 'VES') ves += bal;
-      else if (acc.currency === 'USD') usd += bal;
-      else if (acc.currency === 'USDT') usdt += bal;
+      else if (acc.currency === 'USD') {
+        if (isCashUsdAccount(acc)) cashUsd += bal;
+        else usd += bal;
+      } else if (acc.currency === 'USDT') usdt += bal;
       else if (acc.currency === 'EUR') eur += bal;
     }
-    return convertAccountsToUsdAtRate(ves, usd, usdt, eur, ratePill, rates);
+    return convertAccountsToUsdAtRate(ves, usd, usdt, eur, ratePill, rates, cashUsd);
   }, [filteredAccounts, balances, ratePill, rates]);
 
   const donutSegments = useMemo(
@@ -307,10 +311,17 @@ function CuentasContent() {
                     <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
                       {acc.name}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-zinc-400 tabular-nums truncate">
-                      {formatCurrency(bal, acc.currency, { hide })}
-                      {acc.currency !== 'USD' &&
-                        ` ≈ ${formatCurrency(eqUsd, 'USD', { hide })}`}
+                    <div className="text-xs text-slate-500 dark:text-zinc-400 tabular-nums truncate flex items-center gap-1.5">
+                      <span>
+                        {formatCurrency(bal, acc.currency, { hide })}
+                        {acc.currency !== 'USD' &&
+                          ` ≈ ${formatCurrency(eqUsd, 'USD', { hide })}`}
+                      </span>
+                      {isCashUsdAccount(acc) && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold shrink-0">
+                          Tasa USDT
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

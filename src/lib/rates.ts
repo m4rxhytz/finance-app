@@ -317,13 +317,18 @@ export function convertAmount(
   return (amount * fromToVes) / toToVes;
 }
 
+export function isCashUsdAccount(acc?: { group?: string; currency?: string } | null): boolean {
+  return Boolean(acc && acc.group === 'cash' && acc.currency === 'USD');
+}
+
 export function convertAccountsToUsdAtRate(
   vesTotal: number,
   usdTotal: number,
   usdtTotal: number,
   eurTotal: number,
   ratePill: BalanceRatePill,
-  rates: ExchangeRates
+  rates: ExchangeRates,
+  cashUsdTotal = 0
 ): number {
   const selectedRate =
     ratePill === 'EUR'
@@ -344,9 +349,11 @@ export function convertAccountsToUsdAtRate(
 
   const vesAsUsd = vesTotal / safeSelected;
   const usdtAsUsd = ratePill === 'USDT' ? usdtTotal : (usdtTotal * safeUsdt) / safeSelected;
+  // Physical cash USD is always valued at USDT rate, never BCV
+  const cashUsdAsUsd = ratePill === 'USDT' ? cashUsdTotal : (cashUsdTotal * safeUsdt) / safeSelected;
   const eurAsUsd = ratePill === 'EUR' ? eurTotal : (eurTotal * safeEur) / safeSelected;
 
-  const total = usdTotal + vesAsUsd + usdtAsUsd + eurAsUsd;
+  const total = usdTotal + vesAsUsd + usdtAsUsd + cashUsdAsUsd + eurAsUsd;
   return Number.isFinite(total) ? total : 0;
 }
 
@@ -355,12 +362,15 @@ export function convertAccountsToVes(
   usdTotal: number,
   usdtTotal: number,
   eurTotal: number,
-  rates: ExchangeRates
+  rates: ExchangeRates,
+  cashUsdTotal = 0
 ): number {
   const bcvUsd = rates.bcvUsd > 0 ? rates.bcvUsd : 1;
   const bcvEur = rates.bcvEur > 0 ? rates.bcvEur : bcvUsd * 1.07;
   const usdt = rates.usdtBinance > 0 ? rates.usdtBinance : bcvUsd;
-  const total = vesTotal + usdTotal * bcvUsd + eurTotal * bcvEur + usdtTotal * usdt;
+  // Physical cash USD is always valued at USDT rate
+  const total =
+    vesTotal + usdTotal * bcvUsd + eurTotal * bcvEur + (usdtTotal + cashUsdTotal) * usdt;
   return Number.isFinite(total) ? total : 0;
 }
 

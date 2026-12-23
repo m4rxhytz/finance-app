@@ -293,3 +293,31 @@ html.dark textarea::placeholder {
 .fin-sheet-out { animation: fin-sheet-out 180ms ease-in both }
 .fin-toast-in { animation: fin-toast-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both }
 .fin-toast-out { animation: fin-toast-out 200ms ease-in both }
+
+/* ===== Gráfica mensual espiral 120fps (Beta / Admin) ===== */
+@keyframes fin-vortex-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.fin-vortex-spin {
+  animation: fin-vortex-spin 2.4s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+/* ===== Despliegue circular vertical del FAB ===== */
+@keyframes fin-fab-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.fin-fab-pop {
+  animation: fin-fab-pop 210ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+  will-change: transform, opacity;
+}

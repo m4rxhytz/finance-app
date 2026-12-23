@@ -36,16 +36,20 @@ public final class RatesSyncHelper {
     public static final String PREFS_NAME = "finance_rates_prefs";
     public static final String KEY_NOTIF_ENABLED = "notificationsEnabled";
     public static final String KEY_NOTIF_ASKED = "notif_perm_asked";
-    public static final String CHANNEL_ID = "finance_rates_channel";
-    public static final String UPDATE_CHANNEL_ID = "finance_updates_channel";
-    public static final String ADMIN_CHANNEL_ID = "finance_admin_channel";
+    public static final String CHANNEL_ID = "finanshin_rates_v2";
+    public static final String UPDATE_CHANNEL_ID = "finanshin_updates_v2";
+    public static final String ADMIN_CHANNEL_ID = "finanshin_admin_v2";
     public static final String KEY_LAST_NOTIFIED_UPDATE = "last_notified_update_version";
     public static final String KEY_LAST_NOTIFIED_ANNOUNCEMENT = "last_notified_announcement_id";
     public static final String KEY_NOTIFIED_ADMIN_IDS = "notified_admin_push_ids";
     public static final String KEY_USER_FCM_TOPIC = "user_fcm_topic";
+    public static final String KEY_NEXT_RATES_ALARM_MS = "next_rates_alarm_ms";
+    public static final String KEY_FCM_TOPICS_OK = "fcm_topics_ok";
+    public static final String KEY_LAST_SCAN_REMINDER_MS = "last_scan_reminder_ms";
     public static final int NOTIFICATION_ID = 3001;
     public static final int UPDATE_NOTIFICATION_ID = 3002;
     public static final int ANNOUNCEMENT_NOTIFICATION_ID = 3003;
+    public static final int BANK_SCAN_NOTIFICATION_ID = 3005;
     public static final int ADMIN_PUSH_NOTIFICATION_ID_BASE = 3100;
     public static final int JOB_ID = 3001;
     public static final int ADMIN_JOB_ID = 3004;
@@ -86,6 +90,10 @@ public final class RatesSyncHelper {
             }
             PendingIntent pi = PendingIntent.getBroadcast(appCtx, ALARM_REQUEST_CODE, intent, flags);
             long triggerAt = System.currentTimeMillis() + INTERVAL_MS;
+            appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putLong(KEY_NEXT_RATES_ALARM_MS, triggerAt)
+                .apply();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
             } else {
@@ -173,7 +181,12 @@ public final class RatesSyncHelper {
 
     public static void schedulePeriodic(Context ctx) {
         Context appCtx = ctx.getApplicationContext();
-        scheduleNextAlarm(appCtx);
+        SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        long nextAlarm = prefs.getLong(KEY_NEXT_RATES_ALARM_MS, 0L);
+        if (nextAlarm <= now || (nextAlarm - now) > (INTERVAL_MS + 60_000L)) {
+            scheduleNextAlarm(appCtx);
+        }
         scheduleNextAdminAlarm(appCtx);
         try {
             JobScheduler scheduler = (JobScheduler) appCtx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
@@ -222,12 +235,15 @@ public final class RatesSyncHelper {
             SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             String userTopic = prefs.getString(KEY_USER_FCM_TOPIC, "");
             if (enabled) {
-                fm.subscribeToTopic("finance_all");
+                fm.subscribeToTopic("finance_all")
+                    .addOnSuccessListener(v -> prefs.edit().putBoolean(KEY_FCM_TOPICS_OK, true).apply())
+                    .addOnFailureListener(e -> prefs.edit().putBoolean(KEY_FCM_TOPICS_OK, false).apply());
                 fm.subscribeToTopic("finance_rates");
                 if (userTopic != null && !userTopic.isEmpty()) {
                     fm.subscribeToTopic(userTopic);
                 }
             } else {
+                prefs.edit().putBoolean(KEY_FCM_TOPICS_OK, false).apply();
                 fm.unsubscribeFromTopic("finance_all");
                 fm.unsubscribeFromTopic("finance_rates");
                 if (userTopic != null && !userTopic.isEmpty()) {
@@ -237,6 +253,17 @@ public final class RatesSyncHelper {
         } catch (Exception ignored) {
             // Safe fallback if Play Services unavailable
         }
+    }
+
+    public static void ensureFcmTopicsSubscribed(Context ctx) {
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            if (!areNotificationsEnabled(appCtx)) return;
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            if (!prefs.getBoolean(KEY_FCM_TOPICS_OK, false)) {
+                syncFcmTopics(appCtx);
+            }
+        } catch (Exception ignored) {}
     }
 
     public static void syncUserFcmTopic(Context ctx, String userId) {
@@ -526,10 +553,11 @@ public final class RatesSyncHelper {
             if (existing == null) {
                 NotificationChannel ch = new NotificationChannel(
                     CHANNEL_ID,
-                    "Actualización de tasas",
-                    NotificationManager.IMPORTANCE_DEFAULT
+                    "Tasa Actualizada",
+                    NotificationManager.IMPORTANCE_HIGH
                 );
-                ch.setDescription("Aviso cada 6 horas con el Euro, Dólar y USDT actualizados.");
+                ch.setDescription("Aviso cada 6 horas con USD (BCV), USDT y EUR actualizados.");
+                ch.enableVibration(true);
                 nm.createNotificationChannel(ch);
             }
         }
@@ -549,9 +577,12 @@ public final class RatesSyncHelper {
 
         ensureChannel(ctx);
 
-        String body = "EUR: " + formatVe(snap.bcvEur)
-            + " · USD: " + formatVe(snap.bcvUsd)
-            + " · USDT: " + formatVe(snap.usdtBinance);
+        String usdLine = "USD (BCV): " + formatVe(snap.bcvUsd);
+        String usdtLine = "USDT: " + formatVe(snap.usdtBinance);
+        String eurLine = "EUR: " + formatVe(snap.bcvEur);
+        String summaryBody = "USD: " + formatVe(snap.bcvUsd)
+            + " · USDT: " + formatVe(snap.usdtBinance)
+            + " · EUR: " + formatVe(snap.bcvEur);
 
         Intent openIntent = new Intent(ctx, MainActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -561,18 +592,84 @@ public final class RatesSyncHelper {
         }
         PendingIntent pi = PendingIntent.getActivity(ctx, 0, openIntent, piFlags);
 
+        android.widget.RemoteViews collapsedView = new android.widget.RemoteViews(
+            ctx.getPackageName(),
+            R.layout.notification_rates_collapsed
+        );
+        collapsedView.setTextViewText(R.id.notif_title, "Tasa Actualizada");
+        collapsedView.setTextViewText(R.id.notif_summary, summaryBody);
+
+        android.widget.RemoteViews expandedView = new android.widget.RemoteViews(
+            ctx.getPackageName(),
+            R.layout.notification_rates_expanded
+        );
+        expandedView.setTextViewText(R.id.notif_title, "Tasa Actualizada");
+        expandedView.setTextViewText(R.id.notif_usd_text, usdLine);
+        expandedView.setTextViewText(R.id.notif_usdt_text, usdtLine);
+        expandedView.setTextViewText(R.id.notif_eur_text, eurLine);
+
         NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_finance)
             .setColor(FINANCE_ACCENT_COLOR)
-            .setContentTitle("Finance: tasa actualizada")
-            .setContentText(body)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentTitle("Tasa Actualizada")
+            .setContentText(summaryBody)
+            .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(collapsedView)
+            .setCustomBigContentView(expandedView)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pi);
 
         NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, builder.build());
         return true;
+    }
+
+    public static boolean postBankScanReminder(Context ctx) {
+        try {
+            Context appCtx = ctx.getApplicationContext();
+            if (!areNotificationsEnabled(appCtx)) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(appCtx, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                    return false;
+                }
+            }
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            long now = System.currentTimeMillis();
+            long last = prefs.getLong(KEY_LAST_SCAN_REMINDER_MS, 0L);
+            if (last > 0L && (now - last) < 24L * 60L * 60L * 1000L) {
+                return false;
+            }
+            ensureAdminChannel(appCtx);
+
+            Intent openIntent = new Intent(appCtx, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            openIntent.putExtra("open_action", "bank_scan");
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                piFlags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getActivity(appCtx, BANK_SCAN_NOTIFICATION_ID, openIntent, piFlags);
+
+            String title = "Agrega tus cuentas en segundos";
+            String body = "Toca aquí para analizar tus apps financieras y crear tus cuentas en Finanshin automáticamente.";
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(appCtx, ADMIN_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_finance)
+                .setColor(FINANCE_ACCENT_COLOR)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(pi);
+
+            NotificationManagerCompat.from(appCtx).notify(BANK_SCAN_NOTIFICATION_ID, builder.build());
+            prefs.edit().putLong(KEY_LAST_SCAN_REMINDER_MS, now).apply();
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private static int[] parseSemverParts(String raw) {
@@ -611,10 +708,11 @@ public final class RatesSyncHelper {
             if (existing == null) {
                 NotificationChannel ch = new NotificationChannel(
                     UPDATE_CHANNEL_ID,
-                    "Actualizaciones de la app",
-                    NotificationManager.IMPORTANCE_DEFAULT
+                    "Actualizaciones de Finanshin",
+                    NotificationManager.IMPORTANCE_HIGH
                 );
-                ch.setDescription("Avisos cuando hay una nueva versión de Finance disponible.");
+                ch.setDescription("Avisos cuando hay una nueva versión de Finanshin disponible.");
+                ch.enableVibration(true);
                 nm.createNotificationChannel(ch);
             }
         }
@@ -656,7 +754,7 @@ public final class RatesSyncHelper {
 
             String displayTitle = (releaseTitle != null && !releaseTitle.trim().isEmpty())
                 ? releaseTitle.trim()
-                : ("Finance v" + cleanLatest);
+                : ("Finanshin v" + cleanLatest);
             String body = "Ya está disponible " + displayTitle
                 + ". Abre Menú > Actualizaciones para descargarla.";
 
@@ -671,7 +769,7 @@ public final class RatesSyncHelper {
             NotificationCompat.Builder builder = new NotificationCompat.Builder(appCtx, UPDATE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_finance)
                 .setColor(FINANCE_ACCENT_COLOR)
-                .setContentTitle("Finance: nueva actualización disponible")
+                .setContentTitle("Finanshin: nueva actualización disponible")
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -765,7 +863,7 @@ public final class RatesSyncHelper {
             NotificationCompat.Builder builder = new NotificationCompat.Builder(appCtx, UPDATE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_finance)
                 .setColor(FINANCE_ACCENT_COLOR)
-                .setContentTitle("Finance: " + title)
+                .setContentTitle("Finanshin: " + title)
                 .setContentText(message)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -788,10 +886,10 @@ public final class RatesSyncHelper {
             if (existing == null) {
                 NotificationChannel ch = new NotificationChannel(
                     ADMIN_CHANNEL_ID,
-                    "Notificaciones de Finance",
+                    "Notificaciones de Finanshin",
                     NotificationManager.IMPORTANCE_HIGH
                 );
-                ch.setDescription("Mensajes y avisos importantes enviados por el equipo de Finance.");
+                ch.setDescription("Mensajes y avisos importantes enviados por Finanshin.");
                 ch.enableVibration(true);
                 nm.createNotificationChannel(ch);
             }

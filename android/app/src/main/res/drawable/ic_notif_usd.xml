@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Blue circle USD BCV badge -->
+    <path
+        android:fillColor="#16A34A"
+        android:pathData="M12,1A11,11 0 1,1 12,23A11,11 0 1,1 12,1Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12,5.5V18.5M15,8.6C15,7.2 13.7,6.5 12,6.5C10.2,6.5 9,7.4 9,8.7C9,10.2 10.4,10.8 12,11.3C13.7,11.8 15.2,12.5 15.2,14.2C15.2,15.8 13.8,16.8 12,16.8C10.1,16.8 8.9,15.8 8.8,14.4" />
+</vector>

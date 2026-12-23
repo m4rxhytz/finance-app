@@ -88,25 +88,44 @@ async function sendFcmTopicMessage(
   sa: ServiceAccount,
   accessToken: string,
   topic: string,
-  dataPayload: Record<string, string>
+  dataPayload: Record<string, string>,
+  notification?: { title: string; body: string; channelId: string }
 ): Promise<{ ok: boolean; status: number; body: string }> {
   const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
+  const message: Record<string, unknown> = {
+    topic,
+    data: dataPayload,
+    android: {
+      priority: "HIGH",
+      ttl: "86400s",
+      ...(notification
+        ? {
+            notification: {
+              channel_id: notification.channelId,
+              icon: "ic_stat_finance",
+              color: "#52A675",
+              default_sound: true,
+              notification_priority: "PRIORITY_HIGH",
+            },
+          }
+        : {}),
+    },
+    ...(notification
+      ? {
+          notification: {
+            title: notification.title,
+            body: notification.body,
+          },
+        }
+      : {}),
+  };
   const resp = await fetch(url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      message: {
-        topic,
-        data: dataPayload,
-        android: {
-          priority: "HIGH",
-          ttl: "86400s",
-        },
-      },
-    }),
+    body: JSON.stringify({ message }),
   });
   const body = await resp.text();
   return { ok: resp.ok, status: resp.status, body };
@@ -298,12 +317,22 @@ Deno.serve(async (req: Request) => {
       return jsonResp({ error: "Missing title or body" }, 400);
     }
     const token = await getGoogleAccessToken(sa);
-    const res = await sendFcmTopicMessage(sa, token, "finance_all", {
-      type: "admin",
-      id,
-      title,
-      body: message,
-    });
+    const res = await sendFcmTopicMessage(
+      sa,
+      token,
+      "finance_all",
+      {
+        type: "admin",
+        id,
+        title,
+        body: message,
+      },
+      {
+        title,
+        body: message,
+        channelId: "finanshin_admin_v2",
+      }
+    );
     return jsonResp({ ok: res.ok, type: "admin", status: res.status }, res.ok ? 200 : 502);
   }
 
@@ -312,16 +341,26 @@ Deno.serve(async (req: Request) => {
       return jsonResp({ error: "Forbidden" }, 403);
     }
     const version = String(body.version || "").trim();
-    const title = String(body.title || `Finance v${version}`).trim();
+    const title = String(body.title || `Finanshin v${version}`).trim();
     if (!version) {
       return jsonResp({ error: "Missing version" }, 400);
     }
     const token = await getGoogleAccessToken(sa);
-    const res = await sendFcmTopicMessage(sa, token, "finance_all", {
-      type: "update",
-      version,
-      title,
-    });
+    const res = await sendFcmTopicMessage(
+      sa,
+      token,
+      "finance_all",
+      {
+        type: "update",
+        version,
+        title,
+      },
+      {
+        title: "Finanshin: nueva actualización disponible",
+        body: `Ya está disponible ${title}. Abre Menú > Actualizaciones para descargarla.`,
+        channelId: "finanshin_updates_v2",
+      }
+    );
     return jsonResp({ ok: res.ok, type: "update", status: res.status }, res.ok ? 200 : 502);
   }
 
@@ -337,12 +376,22 @@ Deno.serve(async (req: Request) => {
       return jsonResp({ error: "Invalid userId, title or body" }, 400);
     }
     const token = await getGoogleAccessToken(sa);
-    const res = await sendFcmTopicMessage(sa, token, `finance_u_${userId}`, {
-      type: "admin",
-      id,
-      title,
-      body: message,
-    });
+    const res = await sendFcmTopicMessage(
+      sa,
+      token,
+      `finance_u_${userId}`,
+      {
+        type: "admin",
+        id,
+        title,
+        body: message,
+      },
+      {
+        title,
+        body: message,
+        channelId: "finanshin_admin_v2",
+      }
+    );
     return jsonResp({ ok: res.ok, type: "user", status: res.status }, res.ok ? 200 : 502);
   }
 

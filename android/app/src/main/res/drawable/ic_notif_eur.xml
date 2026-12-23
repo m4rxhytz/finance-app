@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Euro blue circle badge -->
+    <path
+        android:fillColor="#1D4ED8"
+        android:pathData="M12,1A11,11 0 1,1 12,23A11,11 0 1,1 12,1Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:pathData="M15.8,8.1C14.9,7.1 13.6,6.5 12.2,6.5C9.3,6.5 7.4,8.9 7.4,12C7.4,15.1 9.3,17.5 12.2,17.5C13.6,17.5 14.9,16.9 15.8,15.9M6.2,10.7H12.9M6.2,13.3H12.2" />
+</vector>

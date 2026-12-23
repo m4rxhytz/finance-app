@@ -60,7 +60,9 @@ import {
   convertAmount,
   formatCurrency,
   formatRate,
+  isCashUsdAccount,
 } from '@/lib/rates';
+import { notifyBankScanReminderNative } from '@/lib/rates-sync-native';
 import { getCurrentMonthKey } from '@/lib/db';
 import { shiftMonthKey } from '@/lib/date-utils';
 import type {
@@ -148,8 +150,18 @@ export default function InicioPage() {
     settings,
     updateSettings,
     openQuickEntry,
+    openBankScan,
+    openAccountModal,
+    isCloudAdmin,
+    isBetaTester,
     activeAnnouncements,
   } = useApp();
+
+  const canUseBetaVisuals = Boolean(isCloudAdmin || isBetaTester);
+  const hasNonCashAccounts = useMemo(
+    () => accounts.some((a) => a.group !== 'cash'),
+    [accounts]
+  );
 
   const [dismissedAnnouncementIds, setDismissedAnnouncementIds] = useState<string[]>([]);
   useEffect(() => {
@@ -201,10 +213,17 @@ export default function InicioPage() {
 
   const currencyTotals = useMemo(() => {
     const sums: Record<Currency, number> = { VES: 0, USD: 0, EUR: 0, USDT: 0 };
+    let bankUsd = 0;
+    let cashUsd = 0;
     for (const acc of accounts) {
-      sums[acc.currency] += balances[acc.id] ?? 0;
+      const bal = balances[acc.id] ?? 0;
+      sums[acc.currency] += bal;
+      if (acc.currency === 'USD') {
+        if (isCashUsdAccount(acc)) cashUsd += bal;
+        else bankUsd += bal;
+      }
     }
-    return sums;
+    return { ...sums, bankUsd, cashUsd };
   }, [accounts, balances]);
 
   const extraBalanceCards: ExtraBalanceCoin[] = useMemo(
@@ -230,16 +249,17 @@ export default function InicioPage() {
     return sum;
   }, [extraCoinTotals, rates]);
 
-  // Top hero "Mi balance" always displays in USD ($), calculated at the chosen rate pill
+  // Top hero "Mi balance" always displays in USD ($), with physical cash USD valued at USDT rate
   const heroTotalUsd = useMemo(
     () =>
       convertAccountsToUsdAtRate(
         currencyTotals.VES,
-        currencyTotals.USD,
+        currencyTotals.bankUsd,
         currencyTotals.USDT,
         currencyTotals.EUR,
         ratePill,
-        rates
+        rates,
+        currencyTotals.cashUsd
       ) + extraHoldingsTotalUsd,
     [currencyTotals, ratePill, rates, extraHoldingsTotalUsd]
   );
@@ -508,22 +528,50 @@ export default function InicioPage() {
     [currencyTotals.VES, rates]
   );
 
-  // 30-day rolling balance history in USD at the active rate pill
+  // First-time onboarding: show interactive Help Tour on Inicio once, then prompt Bank Scan
+  useEffect(() => {
+    if (settings.firstLaunchHelpShown) return;
+    const t = window.setTimeout(() => setHelpOpen(true), 680);
+    return () => window.clearTimeout(t);
+  }, [settings.firstLaunchHelpShown]);
+
+  // If user has no bank/wallet accounts yet, trigger a gentle reminder notification (max 1/24h)
+  useEffect(() => {
+    if (hasNonCashAccounts || !settings.firstLaunchHelpShown) return;
+    const t = window.setTimeout(() => {
+      notifyBankScanReminderNative();
+    }, 2800);
+    return () => window.clearTimeout(t);
+  }, [hasNonCashAccounts, settings.firstLaunchHelpShown]);
+
+  const monthDaysCount = useMemo(() => {
+    const today = new Date();
+    return new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  }, []);
+
+  // Current-month progressive balance history from Day 1 up to TODAY
   const balanceSeries = useMemo<BalancePoint[]>(() => {
     const today = new Date();
+    const year = today.getFullYear();
+    const monthIdx = today.getMonth();
+    const currentDay = today.getDate();
     const toIso = (d: Date) =>
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const accMap = new Map(accounts.map((a) => [a.id, a]));
 
     const deltaByDate = new Map<string, number>();
     for (const tx of transactions) {
       if (tx.type === 'transfer') continue;
+      const isCashUsd =
+        tx.currency === 'USD' && isCashUsdAccount(accMap.get(tx.accountId));
       const single = convertAccountsToUsdAtRate(
         tx.currency === 'VES' ? tx.amount : 0,
-        tx.currency === 'USD' ? tx.amount : 0,
+        tx.currency === 'USD' && !isCashUsd ? tx.amount : 0,
         tx.currency === 'USDT' ? tx.amount : 0,
         tx.currency === 'EUR' ? tx.amount : 0,
         ratePill,
-        rates
+        rates,
+        isCashUsd ? tx.amount : 0
       );
       const signed = tx.type === 'income' ? single : -single;
       deltaByDate.set(tx.date, (deltaByDate.get(tx.date) ?? 0) + signed);
@@ -531,14 +579,13 @@ export default function InicioPage() {
 
     const rev: BalancePoint[] = [];
     let running = heroTotalUsd;
-    for (let i = 0; i < 30; i++) {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
-      const iso = toIso(d);
+    for (let day = currentDay; day >= 1; day--) {
+      const iso = toIso(new Date(year, monthIdx, day));
       rev.push({ date: iso, value: running });
       running -= deltaByDate.get(iso) ?? 0;
     }
     return rev.reverse();
-  }, [transactions, heroTotalUsd, rates, ratePill]);
+  }, [transactions, accounts, heroTotalUsd, rates, ratePill]);
 
   return (
     <div className="min-h-full">
@@ -570,7 +617,7 @@ export default function InicioPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo-wordmark.png"
-              alt="Finance"
+              alt="Finanshin"
               className="h-6 w-auto rounded-[7px] shadow-sm object-contain dark:ring-1 dark:ring-white/10"
             />
           </div>
@@ -579,20 +626,12 @@ export default function InicioPage() {
             <button
               type="button"
               onClick={() => setHelpOpen(true)}
-              className="w-9 h-9 rounded-full bg-white/80 dark:bg-transparent border border-black/10 dark:border-white/20 flex items-center justify-center text-slate-800 dark:text-zinc-200 transition"
+              className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200/90 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition"
               title="Ayuda de Inicio"
               aria-label="Ayuda"
             >
-              <HelpCircle className="w-4 h-4" />
+              <span className="text-[17px] font-black leading-none select-none">?</span>
             </button>
-            <Link
-              href="/asistente"
-              data-tour="asistente"
-              className="w-9 h-9 rounded-full bg-white/90 dark:bg-[var(--acc-soft-bg)] border border-black/10 dark:border-[var(--acc-border)] flex items-center justify-center text-[var(--acc-text)] transition"
-              title="Asistente financiero"
-            >
-              <Sparkles className="w-4 h-4" />
-            </Link>
           </div>
         </header>
 
@@ -702,9 +741,14 @@ export default function InicioPage() {
           </div>
         </div>
 
-        {/* Dynamic 30-day balance sparkline */}
+        {/* Dynamic monthly progressive balance sparkline */}
         <div data-tour="grafica">
-          <BalanceSparkline points={balanceSeries} hideBalances={hide} />
+          <BalanceSparkline
+            points={balanceSeries}
+            hideBalances={hide}
+            totalSlots={monthDaysCount}
+            spinVortexMarker={canUseBetaVisuals}
+          />
         </div>
       </div>
 
@@ -788,7 +832,7 @@ export default function InicioPage() {
           >
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-full bg-[#16A34A] dark:bg-[var(--acc-primary)] flex items-center justify-center text-white">
+                <div className="w-7 h-7 rounded-full bg-[#16A34A] dark:bg-[#16A34A] flex items-center justify-center text-white">
                   <ArrowUp className="w-4 h-4" />
                 </div>
                 <span className="text-sm font-medium text-slate-700 dark:text-zinc-200">
@@ -829,6 +873,36 @@ export default function InicioPage() {
             </div>
           </Link>
         </div>
+
+        {/* Suggest adding bank/wallet accounts when user only has cash or zero accounts */}
+        {!hasNonCashAccounts && (
+          <div className="rounded-[22px] bg-white dark:bg-[#141416] border border-dashed border-slate-300 dark:border-white/15 p-4 space-y-2.5">
+            <div className="space-y-0.5">
+              <div className="text-xs font-extrabold text-slate-900 dark:text-white">
+                Agrega tus cuentas bancarias o billeteras
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug">
+                Solo tienes cuentas de efectivo. Analiza las apps de tu teléfono o agrega una manualmente para llevar todo controlado.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={openBankScan}
+                className="py-2 px-3 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-[11px] font-bold"
+              >
+                Analizar apps
+              </button>
+              <button
+                type="button"
+                onClick={() => openAccountModal(null)}
+                className="py-2 px-3 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-zinc-100 text-[11px] font-bold"
+              >
+                Agregar manual
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Mis balances — Bolívares, Dólares, USDT & Extra Balances */}
         <section className="space-y-3">
@@ -1367,7 +1441,16 @@ export default function InicioPage() {
       {helpOpen && (
         <SpotlightTour
           open={helpOpen}
-          onClose={() => setHelpOpen(false)}
+          onClose={() => {
+            setHelpOpen(false);
+            if (!settings.firstLaunchHelpShown) {
+              updateSettings({ firstLaunchHelpShown: true }).then(() => {
+                if (!settings.bankScanPrompted) {
+                  window.setTimeout(() => openBankScan(), 260);
+                }
+              });
+            }
+          }}
           steps={inicioTourSteps}
         />
       )}

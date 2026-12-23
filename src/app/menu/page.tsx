@@ -146,7 +146,7 @@ export default function MenuPage() {
     try {
       await openInstallPermissionSettings();
     } catch {
-      showToast('Abre Ajustes > Aplicaciones > Finance > Instalar apps', 'info', 4000);
+      showToast('Abre Ajustes > Aplicaciones > Finanshin > Instalar apps', 'info', 4000);
     }
   };
 
@@ -353,7 +353,7 @@ export default function MenuPage() {
                 ? 'Buscando actualizaciones...'
                 : updateInfo?.hasUpdate
                 ? `Tu versión: v${currentVersion} · Toca para actualizar`
-                : `Finance v${currentVersion} · ${updateInfo ? 'Al día' : 'Toca para buscar'}`}
+                : `Finanshin v${currentVersion} · ${updateInfo ? 'Al día' : 'Toca para buscar'}`}
             </div>
           </div>
         </div>
@@ -373,7 +373,7 @@ export default function MenuPage() {
               Apoya al creador
             </div>
             <div className="text-xs text-slate-500 truncate mt-0.5">
-              Finance es 100% gratis · Meta Google Play ($25)
+              Finanshin es 100% gratis · Meta Google Play ($25)
             </div>
           </div>
         </div>
@@ -445,7 +445,7 @@ export default function MenuPage() {
         </div>
       </section>
 
-      {/* Bottom Sheet: Actualizaciones de Finance */}
+      {/* Bottom Sheet: Actualizaciones de Finanshin */}
       {updateSheetOpen && (
         <div
           onClick={() => {
@@ -466,7 +466,7 @@ export default function MenuPage() {
                   <RefreshCw className={`w-4 h-4 ${updateChecking ? 'animate-spin' : ''}`} />
                 </span>
                 <h3 className="text-base font-extrabold text-slate-900">
-                  Actualizaciones de Finance
+                  Actualizaciones de Finanshin
                 </h3>
               </div>
               <button
@@ -558,7 +558,7 @@ export default function MenuPage() {
                       <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                       <div className="text-xs text-amber-900 leading-relaxed">
                         <span className="font-bold">Un último paso:</span> activa{' '}
-                        <em>Permitir instalar apps desconocidas</em> para que Finance pueda
+                        <em>Permitir instalar apps desconocidas</em> para que Finanshin pueda
                         aplicar la actualización automáticamente.
                       </div>
                     </div>

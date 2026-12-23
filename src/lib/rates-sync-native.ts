@@ -39,6 +39,7 @@ interface RatesNotifyNative {
   }): Promise<{ notified: boolean }>;
   checkAdminMessagesNow(): Promise<{ notified: boolean }>;
   setUserFcmTopic(opts: { userId: string }): Promise<{ ok: boolean }>;
+  notifyBankScanReminder(): Promise<{ notified: boolean }>;
 }
 
 const RatesNotify = registerPlugin<RatesNotifyNative>('RatesNotify');
@@ -124,5 +125,15 @@ export async function setNativeUserTopic(userId: string | null): Promise<void> {
     await RatesNotify.setUserFcmTopic({ userId: userId || '' });
   } catch {
     // Ignore on unsupported environments
+  }
+}
+
+export async function notifyBankScanReminderNative(): Promise<boolean> {
+  if (!isAndroidNative()) return false;
+  try {
+    const res = await RatesNotify.notifyBankScanReminder();
+    return Boolean(res?.notified);
+  } catch {
+    return false;
   }
 }

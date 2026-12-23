@@ -14,17 +14,19 @@ import {
   Target,
   Wallet,
 } from 'lucide-react';
+import { useApp } from '@/components/AppProvider';
 import { showToast } from '@/components/DialogHost';
 import { SUPPORT_CONFIG, type SupportMethod } from '@/lib/support-config';
 
 function MethodIcon({ id, kind }: { id: string; kind: 'copy' | 'link' }) {
   if (kind === 'link') return <ExternalLink className="w-4 h-4" />;
-  if (id === 'binance-pay') return <Wallet className="w-4 h-4" />;
+  if (id === 'binance-pay' || id === 'paypal') return <Wallet className="w-4 h-4" />;
   return <Coins className="w-4 h-4" />;
 }
 
 export default function ApoyarPage() {
   const router = useRouter();
+  const { updateInfo } = useApp();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [liveGoal, setLiveGoal] = useState(SUPPORT_CONFIG.goal);
   const [liveMethods, setLiveMethods] = useState<SupportMethod[]>(SUPPORT_CONFIG.methods);
@@ -96,40 +98,82 @@ export default function ApoyarPage() {
 
   const handleMethodAction = async (m: SupportMethod) => {
     if (!m.value) return;
+    const nativeExternal =
+      typeof window !== 'undefined'
+        ? (
+            window as unknown as {
+              FinanceExternal?: {
+                openBinancePay?: () => boolean;
+                openExternalUrl?: (url: string) => boolean;
+              };
+            }
+          ).FinanceExternal
+        : undefined;
+
     if (m.kind === 'link') {
+      if (nativeExternal?.openExternalUrl) {
+        try {
+          if (nativeExternal.openExternalUrl(m.value)) return;
+        } catch {
+          // Fallback to window.open below
+        }
+      }
       window.open(m.value, '_blank', 'noopener,noreferrer');
       return;
     }
+
     const ok = await copyText(m.value);
     if (ok) {
       setCopiedId(m.id);
-      window.setTimeout(() => setCopiedId((prev) => (prev === m.id ? null : prev)), 2200);
-      showToast('¡Datos copiados! Muchas gracias por apoyar Finance', 'success');
+      window.setTimeout(() => setCopiedId((prev) => (prev === m.id ? null : prev)), 2400);
+      if (m.id === 'binance-pay') {
+        showToast('Binance ID copiado. Abriendo Binance...', 'success', 2600);
+        window.setTimeout(() => {
+          if (nativeExternal?.openBinancePay) {
+            try {
+              nativeExternal.openBinancePay();
+              return;
+            } catch {
+              // Fallback to web below
+            }
+          }
+          window.open(
+            'https://www.binance.com/es/my/wallet/account/payment/send',
+            '_blank',
+            'noopener,noreferrer'
+          );
+        }, 450);
+      } else {
+        showToast('¡Datos copiados! Muchas gracias por apoyar Finance', 'success');
+      }
     } else {
       showToast('No se pudieron copiar los datos. Intenta manualmente.', 'error');
     }
   };
 
   const handleShare = async () => {
-    const fullText = `${shareText} ${shareUrl}`;
-    try {
-      if (typeof navigator.share === 'function') {
-        await navigator.share({
-          title: 'Finance — Control Multimoneda',
-          text: shareText,
-          url: shareUrl,
-        });
-        return;
+    const downloadUrl =
+      updateInfo?.apkUrl && updateInfo.apkUrl.startsWith('https://')
+        ? updateInfo.apkUrl
+        : shareUrl;
+    const message = `${shareText}\n${downloadUrl}`;
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    const nativeExternal =
+      typeof window !== 'undefined'
+        ? (
+            window as unknown as {
+              FinanceExternal?: { openExternalUrl?: (url: string) => boolean };
+            }
+          ).FinanceExternal
+        : undefined;
+    if (nativeExternal?.openExternalUrl) {
+      try {
+        if (nativeExternal.openExternalUrl(waUrl)) return;
+      } catch {
+        // Fallback below
       }
-    } catch {
-      // User cancelled or WebView share unavailable; fall back to copy
     }
-    const ok = await copyText(fullText);
-    if (ok) {
-      showToast('¡Enlace copiado! Gracias por recomendar Finance', 'success');
-    } else {
-      showToast('No se pudo compartir el enlace.', 'error');
-    }
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -153,16 +197,16 @@ export default function ApoyarPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/logo-wordmark.png"
-            alt="Finance"
-            className="h-7 w-auto rounded-[8px] shadow-sm object-contain"
+            alt="Finanshin"
+            className="h-7 w-auto rounded-[8px] shadow-sm object-contain dark:ring-1 dark:ring-white/10"
           />
         </div>
         <h2 className="text-base font-extrabold text-slate-900 flex items-center justify-center gap-1.5">
           <Heart className="w-4 h-4 text-emerald-600" />
-          <span>Gracias por usar Finance</span>
+          <span>Gracias por usar Finanshin</span>
         </h2>
         <p className="text-xs text-slate-500 leading-relaxed">
-          Finance es <strong>100% gratis</strong>, sin anuncios y sin suscripción Pro. Tu aporte
+          Finanshin es <strong>100% gratis</strong>, sin anuncios y sin suscripción Pro. Tu aporte
           voluntario ayuda a cubrir servidores, dominio y la publicación oficial en{' '}
           <strong>Google Play</strong> y <strong>App Store</strong>.
         </p>
@@ -222,40 +266,40 @@ export default function ApoyarPage() {
             return (
               <div
                 key={m.id}
-                className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2"
+                onClick={() => configured && handleMethodAction(m)}
+                role={configured ? 'button' : undefined}
+                tabIndex={configured ? 0 : undefined}
+                className={`rounded-2xl bg-slate-50 dark:bg-[#1A1A1E] border border-slate-200/70 dark:border-white/10 p-3.5 transition ${
+                  configured ? 'cursor-pointer active:scale-[0.99]' : 'opacity-80'
+                }`}
               >
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-xl bg-[var(--acc-soft-bg)] text-[var(--acc-soft-text)] flex items-center justify-center shrink-0">
                       <MethodIcon id={m.id} kind={m.kind} />
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-extrabold text-slate-900">{m.title}</span>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500">
+                        <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          {m.title}
+                        </span>
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-zinc-300">
                           {m.badge}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{m.subtitle}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-snug truncate">
+                        {m.subtitle}
+                      </p>
+                      {configured && (
+                        <div className="text-[11px] font-mono font-semibold text-slate-700 dark:text-zinc-300 truncate mt-1 select-none">
+                          {m.id === 'paypal' ? 'Pago directo seguro vía PayPal' : m.value}
+                        </div>
+                      )}
                     </div>
                   </div>
-                  {!configured && (
-                    <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                      Por configurar
-                    </span>
-                  )}
-                </div>
 
-                {configured ? (
-                  <div className="flex items-center gap-2 pt-0.5">
-                    <div className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-mono text-slate-700 truncate">
-                      {m.value}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleMethodAction(m)}
-                      className="px-3.5 py-2 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold flex items-center gap-1.5 shrink-0"
-                    >
+                  {configured ? (
+                    <span className="px-3.5 py-2 rounded-full bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-[11px] font-bold flex items-center gap-1.5 shrink-0">
                       {m.kind === 'link' ? (
                         <>
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -264,21 +308,21 @@ export default function ApoyarPage() {
                       ) : isCopied ? (
                         <>
                           <Check className="w-3.5 h-3.5" />
-                          <span>Copiado</span>
+                          <span>{m.id === 'binance-pay' ? 'Abriendo...' : 'Copiado'}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" />
-                          <span>Copiar</span>
+                          <span>{m.id === 'binance-pay' ? 'Copiar y abrir' : 'Copiar'}</span>
                         </>
                       )}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="text-[11px] text-slate-400 italic pl-1">
-                    Disponible próximamente
-                  </div>
-                )}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
+                      Próximamente
+                    </span>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -300,7 +344,7 @@ export default function ApoyarPage() {
           className="w-full py-3 rounded-2xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition"
         >
           <Share2 className="w-4 h-4" />
-          <span>Compartir Finance con un amigo</span>
+          <span>Compartir por WhatsApp</span>
         </button>
       </section>
 

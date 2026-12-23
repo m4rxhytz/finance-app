@@ -1,6 +1,7 @@
 'use client';
 
 import { Capacitor } from '@capacitor/core';
+import { isInappropriateFeedback } from '@/lib/content-filter';
 import {
   decryptBackupPayload,
   encryptBackupPayload,
@@ -52,6 +53,7 @@ export interface AdminNotificationRecord {
 
 export interface AdminDashboardStats {
   total_users: number;
+  beta_testers_count?: number;
   active_last_24h?: number;
   active_last_7d: number;
   active_last_30d?: number;
@@ -59,6 +61,7 @@ export interface AdminDashboardStats {
   latest_release_version?: string;
   outdated_users?: number;
   pending_feedback_count?: number;
+  flagged_feedback_count?: number;
   daily_signups?: Array<{ day: string; count: number }>;
   last_rates_cron_run?: {
     status: string;
@@ -68,6 +71,7 @@ export interface AdminDashboardStats {
   version_breakdown: Array<{ version: string; count: number }>;
   recent_users: Array<{
     display_name: string;
+    is_beta_tester?: boolean;
     app_version: string;
     platform: string;
     last_seen_at: string;
@@ -100,6 +104,7 @@ export interface UserFeedbackRecord {
   device_info: string;
   status: 'pending' | 'in_progress' | 'resolved';
   admin_note: string;
+  is_flagged?: boolean;
   created_at: string;
   resolved_at: string | null;
 }
@@ -209,6 +214,11 @@ export async function submitUserFeedback(input: {
   const cleanMsg = input.message.trim();
   if (cleanTitle.length < 2) throw new Error('Escribe un título breve (mínimo 2 caracteres).');
   if (cleanMsg.length < 5) throw new Error('Describe un poco más el error o sugerencia.');
+  if (isInappropriateFeedback(`${cleanTitle} ${cleanMsg}`)) {
+    throw new Error(
+      'Tu mensaje contiene lenguaje no permitido. Por favor describe el error o sugerencia de forma respetuosa.'
+    );
+  }
   const { data: userData } = await sb.auth.getUser();
   if (!userData.user) {
     throw new Error('Debes iniciar sesión en Cuenta y Nube para enviar un reporte.');
@@ -291,7 +301,7 @@ export async function listUserFeedbackAdmin(): Promise<UserFeedbackRecord[]> {
   const { data, error } = await sb
     .from('user_feedback')
     .select(
-      'id, user_id, kind, title, message, contact, app_version, platform, device_info, status, admin_note, created_at, resolved_at'
+      'id, user_id, kind, title, message, contact, app_version, platform, device_info, status, admin_note, is_flagged, created_at, resolved_at'
     )
     .order('created_at', { ascending: false })
     .limit(60);
@@ -301,7 +311,11 @@ export async function listUserFeedbackAdmin(): Promise<UserFeedbackRecord[]> {
 
 export async function updateUserFeedbackAdmin(
   id: string,
-  patch: { status?: 'pending' | 'in_progress' | 'resolved'; admin_note?: string },
+  patch: {
+    status?: 'pending' | 'in_progress' | 'resolved';
+    admin_note?: string;
+    is_flagged?: boolean;
+  },
   meta?: { userId?: string | null; title?: string; prevStatus?: string }
 ): Promise<{ notified: boolean }> {
   const sb = getSupabaseClient();
@@ -507,6 +521,45 @@ export async function syncUserProfileHeartbeat(
   } catch {
     // Non-critical offline sync
   }
+}
+
+export async function fetchMyBetaStatus(): Promise<boolean> {
+  const sb = getSupabaseClient();
+  if (!sb) return false;
+  try {
+    const { data: userData } = await sb.auth.getUser();
+    if (!userData.user) return false;
+    const { data, error } = await sb.rpc('get_my_beta_status');
+    if (error) return false;
+    return Boolean(data);
+  } catch {
+    return false;
+  }
+}
+
+export async function redeemBetaTesterCode(
+  code: string
+): Promise<{ ok: boolean; error?: string }> {
+  const sb = getSupabaseClient();
+  if (!sb) return { ok: false, error: 'Servicio en la nube no configurado.' };
+  const clean = code.trim();
+  if (!clean) return { ok: false, error: 'Ingresa tu código de invitación.' };
+  const { data: userData } = await sb.auth.getUser();
+  if (!userData.user) {
+    return {
+      ok: false,
+      error: 'Inicia sesión en Cuenta y Nube para activar el programa Betatester.',
+    };
+  }
+  const { data, error } = await sb.rpc('redeem_beta_tester_code', {
+    p_code: clean,
+  });
+  if (error) return { ok: false, error: error.message };
+  const res = (data ?? {}) as { ok?: boolean; error?: string };
+  if (!res.ok) {
+    return { ok: false, error: res.error || 'Código de invitación inválido.' };
+  }
+  return { ok: true };
 }
 
 export async function checkIsCloudAdmin(): Promise<boolean> {
@@ -852,21 +905,20 @@ export async function uploadEncryptedCloudBackup(
   }
 
   const now = new Date().toISOString();
-  const { error } = await sb.from('encrypted_backups').upsert(
-    {
-      user_id: userData.user.id,
-      schema_version: 5,
-      crypto_version: envelope.crypto_version,
-      kdf_iterations: envelope.kdf_iterations,
-      salt_b64: envelope.salt_b64,
-      iv_b64: envelope.iv_b64,
-      ciphertext_b64: envelope.ciphertext_b64,
-      checksum_sha256: envelope.checksum_sha256,
-      app_version: (appVersion || '6.0').replace(/^v/i, ''),
-      updated_at: now,
-    },
-    { onConflict: 'user_id' }
-  );
+  // Always remove any previous cloud backup before saving the new one
+  await sb.from('encrypted_backups').delete().eq('user_id', userData.user.id);
+  const { error } = await sb.from('encrypted_backups').insert({
+    user_id: userData.user.id,
+    schema_version: 6,
+    crypto_version: envelope.crypto_version,
+    kdf_iterations: envelope.kdf_iterations,
+    salt_b64: envelope.salt_b64,
+    iv_b64: envelope.iv_b64,
+    ciphertext_b64: envelope.ciphertext_b64,
+    checksum_sha256: envelope.checksum_sha256,
+    app_version: (appVersion || '8.0').replace(/^v/i, ''),
+    updated_at: now,
+  });
   if (error) throw new Error(error.message);
 
   return {
