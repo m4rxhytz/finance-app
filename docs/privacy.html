@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>Finanshin · Política de Privacidad</title>
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <style>
+      :root {
+        --bg: #f4f5f7;
+        --card: #ffffff;
+        --border: #e4e4e7;
+        --text: #18181b;
+        --muted: #52525b;
+        --soft: #f4f4f5;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 28px 16px 48px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.6;
+      }
+      .container {
+        width: 100%;
+        max-width: 720px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 28px;
+        padding: 32px 24px;
+        box-shadow: 0 12px 30px rgba(24, 24, 27, 0.06);
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 20px;
+      }
+      .brand {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        object-fit: cover;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .updated {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      h2 {
+        margin: 26px 0 8px;
+        font-size: 16px;
+        font-weight: 800;
+      }
+      p, li {
+        font-size: 14px;
+        color: #27272a;
+      }
+      ul {
+        padding-left: 20px;
+        margin: 8px 0;
+      }
+      li {
+        margin-bottom: 6px;
+      }
+      .note {
+        margin-top: 16px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: var(--soft);
+        border: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--muted);
+      }
+      a {
+        color: #047857;
+        font-weight: 600;
+      }
+      .foot {
+        margin-top: 28px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        color: #71717a;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <div class="header">
+        <img class="brand" src="./icon.png" alt="Finanshin" />
+        <div>
+          <h1>Política de Privacidad</h1>
+          <div class="updated">Finanshin · Última actualización: 23 de diciembre de 2026</div>
+        </div>
+      </div>
+
+      <p>
+        En <strong>Finanshin</strong> (<code>com.financeve.app</code>) respetamos tu privacidad.
+        Esta aplicación de finanzas personales funciona de forma <em>offline-first</em>:
+        <strong>no vendemos tus datos, no mostramos anuncios y no compartimos tu información financiera con terceros.</strong>
+      </p>
+
+      <h2>1. Datos financieros locales (en tu teléfono)</h2>
+      <p>
+        Todas tus cuentas, saldos, movimientos, presupuestos, deudas, metas, tarjetas, listas de
+        compras e inventario se almacenan <strong>únicamente de forma local en tu dispositivo</strong>
+        mediante la base de datos interna de la app (IndexedDB). Ni el creador ni ningún servidor
+        externo puede leer tus registros financieros.
+      </p>
+
+      <h2>2. Cuenta y Nube (opcional)</h2>
+      <p>
+        Puedes usar Finanshin completamente sin crear una cuenta. Si decides registrarte en
+        <em>Cuenta y Nube</em>, recopilamos únicamente:
+      </p>
+      <ul>
+        <li><strong>Correo electrónico:</strong> utilizado para autenticar tu sesión y verificar tu cuenta.</li>
+        <li><strong>Nombre y apellido (opcionales):</strong> mostrados dentro de tu perfil en la app.</li>
+        <li><strong>Metadatos básicos técnicos:</strong> versión instalada de la app, plataforma (Android) y fecha de última conexión.</li>
+        <li><strong>Respaldos cifrados Zero-Knowledge (opcionales):</strong> antes de salir de tu teléfono, la copia se cifra localmente con <strong>AES-256-GCM</strong> y una clave secreta que solo tú conoces. El servidor guarda únicamente el texto cifrado ilegible.</li>
+      </ul>
+
+      <h2>3. Permisos del dispositivo</h2>
+      <ul>
+        <li><strong>Internet:</strong> para consultar tasas de cambio públicas (USD, EUR, USDT y criptomonedas), enviar respaldos cifrados si activas Cuenta y Nube, y recibir notificaciones.</li>
+        <li><strong>Micrófono (<code>RECORD_AUDIO</code>, opcional):</strong> se activa únicamente cuando usas la función de registro por voz. El audio no se graba ni se almacena en nuestros servidores.</li>
+        <li><strong>Notificaciones (<code>POST_NOTIFICATIONS</code>, opcional):</strong> para avisarte sobre actualizaciones de tasas (USD, EUR y USDT) y avisos importantes mediante Firebase Cloud Messaging (FCM).</li>
+        <li><strong>Lector biométrico (opcional):</strong> la huella dactilar o biometría es gestionada íntegramente por el sistema operativo Android; Finanshin nunca recibe ni almacena tus datos biométricos.</li>
+        <li><strong>Detección de apps bancarias (local):</strong> para facilitar la creación de cuentas, la app comprueba localmente la presencia de una lista específica de apps de bancos y billeteras conocidas. Esta lista nunca se envía ni se comparte fuera de tu teléfono.</li>
+      </ul>
+
+      <h2>4. Reportes y sugerencias</h2>
+      <p>
+        Si decides enviar un reporte o sugerencia desde <em>Configuración</em>, guardamos el título,
+        el mensaje, un contacto opcional si deseas respuesta, la versión de la app y el tipo de
+        dispositivo. Nunca se adjuntan saldos ni movimientos.
+      </p>
+
+      <h2>5. Eliminación de cuenta y datos</h2>
+      <p>
+        Puedes eliminar tu cuenta en la nube y todos tus datos asociados en cualquier momento desde
+        la app en <strong>Menú → Cuenta y Nube → Eliminar mi cuenta en la nube</strong>. También
+        puedes borrar todos los datos locales desde <strong>Configuración → Comenzar de cero</strong>.
+        Consulta los pasos detallados en nuestra página de
+        <a href="./delete-account.html">Eliminación de Cuenta y Datos</a>.
+      </p>
+
+      <h2>6. Menores de edad</h2>
+      <p>
+        Finanshin está dirigida al público general interesado en organizar sus finanzas personales y
+        no recopila conscientemente datos personales de menores de 13 años.
+      </p>
+
+      <h2>7. Cambios y contacto</h2>
+      <p>
+        Podemos actualizar esta política cuando añadamos nuevas funciones. La versión vigente siempre
+        estará publicada en esta misma dirección. Si tienes dudas o solicitudes de privacidad, puedes
+        escribirnos abriendo un reporte en
+        <a href="https://github.com/m4rxhytz/finance-app/issues" target="_blank" rel="noopener noreferrer">
+          github.com/m4rxhytz/finance-app/issues
+        </a>.
+      </p>
+
+      <div class="foot">
+        Finanshin · App de finanzas personales 100% gratis, sin anuncios y con cifrado Zero-Knowledge
+      </div>
+    </main>
+  </body>
+</html>

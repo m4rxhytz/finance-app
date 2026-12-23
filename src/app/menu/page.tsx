@@ -39,6 +39,7 @@ import {
   LOCAL_CHANGELOG_FALLBACK,
   openInstallPermissionSettings,
   parseReleaseNotes,
+  PLAY_STORE_URL,
   type ReleaseBullet,
   type ReleaseChangelogEntry,
 } from '@/lib/app-updater';
@@ -57,7 +58,8 @@ export default function MenuPage() {
     isCloudAdmin,
   } = useApp();
 
-  const [installedVersion, setInstalledVersion] = useState('2.0');
+  const [installedVersion, setInstalledVersion] = useState('8.0.1');
+  const [isPlayStore, setIsPlayStore] = useState(false);
   const [updateSheetOpen, setUpdateSheetOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadPct, setDownloadPct] = useState(0);
@@ -69,7 +71,8 @@ export default function MenuPage() {
 
   useEffect(() => {
     getInstalledAppVersion().then((v) => {
-      setInstalledVersion((v.versionName || '5.0').replace(/^v/i, ''));
+      setInstalledVersion((v.versionName || '8.0.1').replace(/^v/i, ''));
+      setIsPlayStore(Boolean(v.isPlayStore));
     });
   }, []);
 
@@ -101,6 +104,7 @@ export default function MenuPage() {
   const openUpdateSheet = () => {
     setUpdateError('');
     setUpdateSheetOpen(true);
+    if (isPlayStore) return;
     const lastMs = updateInfo?.checkedAt ? Date.parse(updateInfo.checkedAt) : 0;
     if (!updateInfo || !lastMs || Date.now() - lastMs > 5 * 60 * 1000) {
       checkForUpdates(true);
@@ -505,7 +509,35 @@ export default function MenuPage() {
             </div>
 
             {/* Status Block */}
-            {updateChecking && !updateInfo ? (
+            {isPlayStore ? (
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 p-4 space-y-2">
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-300 shrink-0" />
+                    <div className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
+                      Actualizaciones gestionadas por Google Play
+                    </div>
+                  </div>
+                  <p className="text-xs text-emerald-800 dark:text-emerald-200/90 leading-relaxed">
+                    Tu instalación se actualiza de forma automática y segura desde Google Play Store.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ext = (window as unknown as {
+                      FinanceExternal?: { openExternalUrl?: (url: string) => boolean };
+                    }).FinanceExternal;
+                    if (ext?.openExternalUrl?.(PLAY_STORE_URL)) return;
+                    window.open(PLAY_STORE_URL, '_blank', 'noopener,noreferrer');
+                  }}
+                  className="w-full h-12 rounded-2xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Abrir en Google Play</span>
+                </button>
+              </div>
+            ) : updateChecking && !updateInfo ? (
               <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 text-center text-xs text-slate-500 font-medium">
                 Consultando la última versión disponible...
               </div>

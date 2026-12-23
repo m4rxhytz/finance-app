@@ -723,6 +723,7 @@ public final class RatesSyncHelper {
         String latestVersion,
         String releaseTitle
     ) {
+        if (BuildConfig.IS_PLAY_STORE) return false;
         try {
             Context appCtx = ctx.getApplicationContext();
             if (!areNotificationsEnabled(appCtx)) return false;
@@ -1052,6 +1053,7 @@ public final class RatesSyncHelper {
     }
 
     public static boolean checkAndNotifyAppUpdate(Context ctx) {
+        if (BuildConfig.IS_PLAY_STORE) return false;
         try {
             String baseUrl = BuildConfig.SUPABASE_URL;
             String apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY;

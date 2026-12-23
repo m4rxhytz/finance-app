@@ -3,6 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.financeve.app';
 const FALLBACK_VERSION = '8.0.1';
 
 export interface DownloadProgressEvent {
@@ -18,7 +19,7 @@ export interface InstallStatusEvent {
 }
 
 interface AppUpdaterNative {
-  getInstalledVersion(): Promise<{ versionName: string; versionCode: number }>;
+  getInstalledVersion(): Promise<{ versionName: string; versionCode: number; isPlayStore?: boolean }>;
   canRequestPackageInstalls(): Promise<{ allowed: boolean }>;
   openInstallPermissionSettings(): Promise<{ opened: boolean }>;
   downloadAndInstallApk(opts: {
@@ -714,15 +715,21 @@ export function formatBytesMb(bytes: number): string {
 export async function getInstalledAppVersion(): Promise<{
   versionName: string;
   versionCode: number;
+  isPlayStore?: boolean;
 }> {
   if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
     try {
       return await AppUpdater.getInstalledVersion();
     } catch {
-      return { versionName: FALLBACK_VERSION, versionCode: 9 };
+      return { versionName: FALLBACK_VERSION, versionCode: 29, isPlayStore: false };
     }
   }
-  return { versionName: FALLBACK_VERSION, versionCode: 9 };
+  return { versionName: FALLBACK_VERSION, versionCode: 29, isPlayStore: false };
+}
+
+export async function isPlayStoreBuild(): Promise<boolean> {
+  const v = await getInstalledAppVersion();
+  return Boolean(v.isPlayStore);
 }
 
 export async function checkForAppUpdate(): Promise<UpdateCheckResult> {

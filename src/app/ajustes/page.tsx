@@ -1740,6 +1740,36 @@ function AjustesContent() {
                   </div>
                   <ExternalLink className="w-4 h-4 text-slate-400 shrink-0" />
                 </a>
+
+                <a
+                  href="https://m4rxhytz.github.io/finance-app/privacy.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    window.open(
+                      'https://m4rxhytz.github.io/finance-app/privacy.html',
+                      '_blank',
+                      'noopener,noreferrer'
+                    );
+                  }}
+                  className="w-full rounded-2xl bg-white dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 p-4 flex items-center justify-between gap-3 hover:border-[var(--acc-border)] transition shadow-sm"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                      <Shield className="w-5 h-5" />
+                    </span>
+                    <div className="min-w-0 text-left">
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        Política de privacidad
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                        Cómo protegemos tus datos y eliminación de cuenta
+                      </div>
+                    </div>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-slate-400 shrink-0" />
+                </a>
               </div>
             )}
           </div>

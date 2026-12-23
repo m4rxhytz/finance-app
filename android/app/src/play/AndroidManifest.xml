@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Explicit package visibility ONLY for known bank, wallet & crypto apps (no broad LAUNCHER query, no QUERY_ALL_PACKAGES) -->
+    <queries>
+        <package android:name="com.banesco.banescomovil" />
+        <package android:name="com.banesco.banescove" />
+        <package android:name="com.banesco.banescopagos" />
+        <package android:name="com.banesco.panama" />
+        <package android:name="com.banesco.pa" />
+        <package android:name="com.banescousa" />
+        <package android:name="com.banesco.usa" />
+        <package android:name="com.mercantilbanco.panama" />
+        <package android:name="pa.com.mercantil" />
+        <package android:name="com.banvenez.bdvapp" />
+        <package android:name="com.mercantilbanco.mercantilmovil" />
+        <package android:name="com.bbva.provincial" />
+        <package android:name="com.bbva.ve" />
+        <package android:name="com.bnc.bncapp" />
+        <package android:name="com.bancamiga.bancamiga_suite" />
+        <package android:name="com.bancoexterior.exteriormovil" />
+        <package android:name="com.venezolanodecredito" />
+        <package android:name="com.bvc.vol" />
+        <package android:name="com.bancaribe.conexionalternapersonas" />
+        <package android:name="com.bancoplaza.plazaapp" />
+        <package android:name="com.bfcmovil.app" />
+        <package android:name="com.tesoro.tmovil" />
+        <package android:name="com.bancodeltesoro" />
+        <package android:name="com.ionicframework.bc938299" />
+        <package android:name="com.bancocaroni" />
+        <package android:name="com.ban100" />
+        <package android:name="com.cienbanco" />
+        <package android:name="com.r4.app" />
+        <package android:name="com.bicentenario" />
+        <package android:name="com.n58bancodigital.app" />
+        <package android:name="com.zellepay.zelle" />
+        <package android:name="com.binance.dev" />
+        <package android:name="com.binance.us" />
+        <package android:name="com.zinli.app" />
+        <package android:name="tech.wally.app" />
+        <package android:name="com.paypal.android.p2pmobile" />
+        <package android:name="pr.com.facebank" />
+        <package android:name="com.mercantil.mony" />
+        <package android:name="io.eldorado.app" />
+        <package android:name="com.bybit.app" />
+        <package android:name="com.kontigo.app" />
+        <package android:name="com.transferwise.android" />
+        <package android:name="com.payoneer.android" />
+        <package android:name="com.infonow.bofa" />
+        <package android:name="com.wf.wellsfargomobile" />
+        <package android:name="com.chase.sig.android" />
+        <package android:name="com.uphold.wallet" />
+        <package android:name="com.getmeru.app" />
+        <package android:name="com.revolut.revolut" />
+        <package android:name="com.okinc.okex" />
+        <package android:name="com.wallet.crypto.trustapp" />
+    </queries>
+</manifest>

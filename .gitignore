@@ -51,3 +51,6 @@ keystore.properties
 # Firebase local configs & service accounts
 google-services.json
 *firebase-adminsdk*.json
+
+# Local Google Play Store staging bundle & assets
+/play-store/

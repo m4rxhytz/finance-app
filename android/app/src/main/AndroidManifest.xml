@@ -42,10 +42,6 @@
             android:exported="false" />
 
         <receiver
-            android:name="com.finanzasve.app.UpdateInstallReceiver"
-            android:exported="false" />
-
-        <receiver
             android:name="com.finanzasve.app.RatesAlarmReceiver"
             android:exported="false" />
 
@@ -82,15 +78,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
-    </queries>
 </manifest>

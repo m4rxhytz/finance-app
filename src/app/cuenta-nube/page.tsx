@@ -31,6 +31,7 @@ const SpotlightTour = dynamic(
 );
 import {
   deleteEncryptedCloudBackup,
+  deleteMyCloudAccount,
   getCloudBackupMeta,
   isCloudConfigured,
   restoreEncryptedCloudBackup,
@@ -814,13 +815,51 @@ export default function CuentaNubePage() {
           </div>
 
           {/* Compact Privacy Note */}
-          <div className="rounded-2xl bg-slate-50 border border-slate-200/70 px-3.5 py-2.5 flex items-center gap-2.5 text-[11px] text-slate-500">
-            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+          <div className="rounded-2xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200/70 dark:border-white/10 px-3.5 py-2.5 flex items-center gap-2.5 text-[11px] text-slate-500 dark:text-zinc-400">
+            <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span>
               Cifrado local <strong>AES-256-GCM</strong> Zero-Knowledge: ni el servidor ni el
               administrador pueden ver tus saldos.
             </span>
           </div>
+
+          {/* Delete Cloud Account (Google Play requirement) */}
+          <button
+            type="button"
+            disabled={authBusy}
+            onClick={async () => {
+              const ok = await confirmDialog({
+                title: '¿Eliminar tu cuenta en la nube?',
+                message:
+                  'Se borrarán permanentemente tu cuenta, tu perfil, tu respaldo cifrado y tus reportes en la nube. Tus datos locales en este teléfono no se eliminan.',
+                confirmText: 'Sí, eliminar cuenta',
+                cancelText: 'Cancelar',
+                tone: 'danger',
+              });
+              if (!ok) return;
+              setAuthBusy(true);
+              try {
+                await deleteMyCloudAccount();
+                await refreshCloudSession();
+                setBackupMeta({ exists: false });
+                setBackupPanel('none');
+                showToast('Tu cuenta en la nube fue eliminada.', 'success');
+              } catch (err) {
+                showToast(
+                  err instanceof Error
+                    ? err.message
+                    : 'No se pudo eliminar la cuenta. Intenta de nuevo.',
+                  'error'
+                );
+              } finally {
+                setAuthBusy(false);
+              }
+            }}
+            className="w-full py-3 rounded-2xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-50"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Eliminar mi cuenta en la nube</span>
+          </button>
         </div>
       )}
 

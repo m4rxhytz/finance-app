@@ -964,3 +964,13 @@ export async function deleteEncryptedCloudBackup(): Promise<void> {
     .eq('user_id', userData.user.id);
   if (error) throw new Error(error.message);
 }
+
+export async function deleteMyCloudAccount(): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Nube no configurada.');
+  const { data: userData } = await sb.auth.getUser();
+  if (!userData.user) throw new Error('Debes iniciar sesión primero.');
+  const { error } = await sb.rpc('delete_my_account');
+  if (error) throw new Error(error.message);
+  await sb.auth.signOut({ scope: 'local' });
+}

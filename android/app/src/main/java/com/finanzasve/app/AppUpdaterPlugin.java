@@ -184,6 +184,7 @@ public class AppUpdaterPlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("versionName", versionName);
             ret.put("versionCode", versionCode);
+            ret.put("isPlayStore", BuildConfig.IS_PLAY_STORE);
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("No se pudo obtener la versión instalada: " + e.getMessage(), e);
@@ -193,12 +194,16 @@ public class AppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void canRequestPackageInstalls(PluginCall call) {
         JSObject ret = new JSObject();
-        ret.put("allowed", canInstallPackages(getContext()));
+        ret.put("allowed", !BuildConfig.IS_PLAY_STORE && canInstallPackages(getContext()));
         call.resolve(ret);
     }
 
     @PluginMethod
     public void openInstallPermissionSettings(PluginCall call) {
+        if (BuildConfig.IS_PLAY_STORE) {
+            call.reject("Las actualizaciones se gestionan a través de Google Play.");
+            return;
+        }
         try {
             Context ctx = getContext();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -219,6 +224,10 @@ public class AppUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void downloadAndInstallApk(PluginCall call) {
+        if (BuildConfig.IS_PLAY_STORE) {
+            call.reject("Las actualizaciones se gestionan a través de Google Play.");
+            return;
+        }
         String initialUrl = call.getString("url", "");
         String safeName = sanitizeName(call.getString("filename", "Finance-update.apk"));
 
@@ -383,6 +392,10 @@ public class AppUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void installCachedApk(PluginCall call) {
+        if (BuildConfig.IS_PLAY_STORE) {
+            call.reject("Las actualizaciones se gestionan a través de Google Play.");
+            return;
+        }
         try {
             Context ctx = getContext();
             String safeName = sanitizeName(call.getString("filename", "Finance-update.apk"));
@@ -410,6 +423,10 @@ public class AppUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void saveCachedApkToDownloads(PluginCall call) {
+        if (BuildConfig.IS_PLAY_STORE) {
+            call.reject("Las actualizaciones se gestionan a través de Google Play.");
+            return;
+        }
         try {
             Context ctx = getContext().getApplicationContext();
             String safeName = sanitizeName(call.getString("filename", "Finance-update.apk"));

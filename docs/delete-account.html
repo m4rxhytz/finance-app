@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>Finanshin · Eliminación de Cuenta y Datos</title>
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <style>
+      :root {
+        --bg: #f4f5f7;
+        --card: #ffffff;
+        --border: #e4e4e7;
+        --text: #18181b;
+        --muted: #52525b;
+        --danger-bg: #fef2f2;
+        --danger-fg: #b91c1c;
+        --danger-border: #fecaca;
+        --soft: #f4f4f5;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 28px 16px 48px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.6;
+      }
+      .container {
+        width: 100%;
+        max-width: 680px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 28px;
+        padding: 32px 24px;
+        box-shadow: 0 12px 30px rgba(24, 24, 27, 0.06);
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+      .brand {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        object-fit: cover;
+      }
+      h1 {
+        margin: 0;
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .sub {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      h2 {
+        margin: 22px 0 8px;
+        font-size: 15px;
+        font-weight: 800;
+      }
+      p, li {
+        font-size: 14px;
+        color: #27272a;
+      }
+      ol, ul {
+        padding-left: 20px;
+        margin: 8px 0;
+      }
+      li {
+        margin-bottom: 6px;
+      }
+      .callout {
+        margin: 16px 0;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: var(--danger-bg);
+        border: 1px solid var(--danger-border);
+        color: var(--danger-fg);
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .box {
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: var(--soft);
+        border: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--muted);
+      }
+      a {
+        color: #047857;
+        font-weight: 600;
+      }
+      .foot {
+        margin-top: 28px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        color: #71717a;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <div class="header">
+        <img class="brand" src="./icon.png" alt="Finanshin" />
+        <div>
+          <h1>Eliminación de Cuenta y Datos</h1>
+          <div class="sub">Finanshin (<code>com.financeve.app</code>)</div>
+        </div>
+      </div>
+
+      <p>
+        Puedes eliminar tu cuenta de <strong>Finanshin</strong> y todos tus datos almacenados en la
+        nube de forma permanente e inmediata, directamente desde la aplicación.
+      </p>
+
+      <h2>Cómo eliminar tu cuenta desde la app</h2>
+      <ol>
+        <li>Abre <strong>Finanshin</strong> en tu dispositivo Android.</li>
+        <li>Ve a la pestaña <strong>Menú</strong> y entra en <strong>Cuenta y Nube</strong>.</li>
+        <li>Asegúrate de haber iniciado sesión con la cuenta que deseas eliminar.</li>
+        <li>Desplázate hasta el final y pulsa <strong>Eliminar mi cuenta en la nube</strong>.</li>
+        <li>Confirma la acción en el diálogo de advertencia.</li>
+      </ol>
+
+      <div class="callout">
+        Esta acción es inmediata e irreversible: tu cuenta y tu respaldo cifrado en la nube no se
+        pueden recuperar una vez eliminados.
+      </div>
+
+      <h2>Qué datos se eliminan de inmediato</h2>
+      <ul>
+        <li>Credenciales de acceso y correo electrónico de autenticación.</li>
+        <li>Perfil de usuario en la nube (nombre, apellido y metadatos técnicos).</li>
+        <li>Respaldo cifrado en la nube (<code>AES-256-GCM</code>).</li>
+        <li>Notificaciones asociadas a tu cuenta.</li>
+        <li>Reportes y sugerencias vinculados a tu usuario.</li>
+      </ul>
+      <p>
+        <strong>Período de retención:</strong> 0 días tras la confirmación. Los registros se borran
+        de forma inmediata de nuestra base de datos.
+      </p>
+
+      <h2>Cómo borrar los datos locales de tu teléfono</h2>
+      <p>
+        Por tu seguridad, eliminar la cuenta en la nube no borra tus datos financieros guardados
+        localmente en tu teléfono. Para borrarlos también del dispositivo:
+      </p>
+      <ul>
+        <li>Abre <strong>Menú → Configuración → Comenzar de cero</strong>, o</li>
+        <li>Desinstala la aplicación <strong>Finanshin</strong> de Android.</li>
+      </ul>
+
+      <h2>¿No tienes acceso a la app?</h2>
+      <div class="box">
+        Si ya desinstalaste Finanshin o no puedes iniciar sesión para eliminar tu cuenta, solicita
+        la eliminación indicando tu correo registrado en
+        <a href="https://github.com/m4rxhytz/finance-app/issues" target="_blank" rel="noopener noreferrer">
+          github.com/m4rxhytz/finance-app/issues
+        </a>.
+        Verificaremos la titularidad y eliminaremos la cuenta y sus datos asociados.
+      </div>
+
+      <div class="foot">
+        <a href="./privacy.html">Ver Política de Privacidad completa</a>
+      </div>
+    </main>
+  </body>
+</html>

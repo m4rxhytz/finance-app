@@ -26,8 +26,11 @@ import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
@@ -56,6 +59,7 @@ public class MainActivity extends BridgeActivity {
             getWindow().setStatusBarColor(bg);
             getWindow().setNavigationBarColor(bg);
             View decor = getWindow().getDecorView();
+            decor.setBackgroundColor(bg);
             WindowInsetsControllerCompat controller =
                 WindowCompat.getInsetsController(getWindow(), decor);
             if (controller != null) {
@@ -307,6 +311,14 @@ public class MainActivity extends BridgeActivity {
         try {
             ViewGroup content = findViewById(android.R.id.content);
             if (content != null) {
+                ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+                    Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                    Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+                    v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                    return insets;
+                });
+                ViewCompat.requestApplyInsets(content);
+
                 FrameLayout overlay = new FrameLayout(this);
                 overlay.setBackgroundColor(Color.parseColor(initialDark ? "#0E0E10" : "#F5F5F7"));
                 overlay.setClickable(true);
