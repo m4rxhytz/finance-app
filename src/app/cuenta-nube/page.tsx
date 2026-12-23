@@ -49,11 +49,11 @@ export default function CuentaNubePage() {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [firstName, setFirstName] = useState(settings.userName || 'Finance');
+  const [firstName, setFirstName] = useState(settings.userName || 'Finanshin');
   const [lastName, setLastName] = useState(settings.userLastName || '');
   const [savingName, setSavingName] = useState(false);
   const [displayName, setDisplayName] = useState(
-    [settings.userName, settings.userLastName].filter(Boolean).join(' ') || 'Finance'
+    [settings.userName, settings.userLastName].filter(Boolean).join(' ') || 'Finanshin'
   );
   const [authBusy, setAuthBusy] = useState(false);
   const [authMsg, setAuthMsg] = useState('');
@@ -105,10 +105,10 @@ export default function CuentaNubePage() {
   const configured = isCloudConfigured();
 
   useEffect(() => {
-    setFirstName(settings.userName || 'Finance');
+    setFirstName(settings.userName || 'Finanshin');
     setLastName(settings.userLastName || '');
     setDisplayName(
-      [settings.userName, settings.userLastName].filter(Boolean).join(' ') || 'Finance'
+      [settings.userName, settings.userLastName].filter(Boolean).join(' ') || 'Finanshin'
     );
   }, [settings.userName, settings.userLastName]);
 
@@ -124,7 +124,7 @@ export default function CuentaNubePage() {
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanFirst = firstName.trim() || 'Finance';
+    const cleanFirst = firstName.trim() || 'Finanshin';
     const cleanLast = lastName.trim();
     const initials =
       `${cleanFirst[0] || ''}${cleanLast[0] || ''}`.toUpperCase() ||
@@ -384,14 +384,14 @@ export default function CuentaNubePage() {
               onChange={(e) => setLastName(e.target.value)}
               placeholder="Tu apellido"
               maxLength={40}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900"
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-[#1A1A1E] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-900 dark:text-white"
             />
           </div>
         </div>
         <button
           type="submit"
           disabled={savingName}
-          className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold disabled:opacity-60"
+          className="w-full py-2.5 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold disabled:opacity-60"
         >
           {savingName ? 'Guardando...' : 'Guardar nombre y apellido'}
         </button>
@@ -416,7 +416,7 @@ export default function CuentaNubePage() {
       )}
 
       {!configured ? (
-        <div className="rounded-[24px] bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 leading-relaxed">
+        <div className="rounded-[24px] bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-4 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
           Esta compilación no tiene configuradas las variables de conexión en la nube
           (modo 100% local activo).
         </div>
@@ -541,7 +541,7 @@ export default function CuentaNubePage() {
           </form>
 
           <p className="text-[11px] text-center text-slate-400">
-            Es completamente opcional. Puedes seguir usando Finance sin cuenta.
+            Es completamente opcional. Puedes seguir usando Finanshin sin cuenta.
           </p>
         </div>
       ) : (
@@ -583,7 +583,7 @@ export default function CuentaNubePage() {
             </div>
 
             <p className="text-xs text-slate-500 leading-relaxed">
-              Ya puedes usar Finance normalmente. Tus cuentas y movimientos se guardan en este
+              Ya puedes usar Finanshin normalmente. Tus cuentas y movimientos se guardan en este
               teléfono.
             </p>
 

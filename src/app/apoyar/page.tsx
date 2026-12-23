@@ -144,7 +144,7 @@ export default function ApoyarPage() {
           );
         }, 450);
       } else {
-        showToast('¡Datos copiados! Muchas gracias por apoyar Finance', 'success');
+        showToast('¡Datos copiados! Muchas gracias por apoyar Finanshin', 'success');
       }
     } else {
       showToast('No se pudieron copiar los datos. Intenta manualmente.', 'error');
@@ -242,7 +242,7 @@ export default function ApoyarPage() {
         </div>
 
         <p className="text-[11px] text-slate-500 leading-snug">
-          Al alcanzar los ${goal.targetUsd} USD publicaremos Finance oficialmente en Google Play
+          Al alcanzar los ${goal.targetUsd} USD publicaremos Finanshin oficialmente en Google Play
           Store.
         </p>
       </section>
@@ -334,7 +334,7 @@ export default function ApoyarPage() {
         <div className="space-y-0.5">
           <h3 className="text-sm font-extrabold text-slate-900">Apoyar sin dinero</h3>
           <p className="text-xs text-slate-500 leading-snug">
-            Compartir la app con amigos o familiares también ayuda muchísimo a que Finance siga
+            Compartir la app con amigos o familiares también ayuda muchísimo a que Finanshin siga
             creciendo.
           </p>
         </div>
@@ -350,7 +350,7 @@ export default function ApoyarPage() {
 
       {/* Footer Note */}
       <p className="text-[11px] text-center text-slate-400 px-3 leading-relaxed">
-        Todas las funciones de Finance son y seguirán siendo 100% gratuitas. Ningún aporte es
+        Todas las funciones de Finanshin son y seguirán siendo 100% gratuitas. Ningún aporte es
         obligatorio.
       </p>
     </div>

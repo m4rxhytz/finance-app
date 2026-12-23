@@ -19,6 +19,7 @@ import {
 import { useApp } from '@/components/AppProvider';
 import { confirmDialog, showToast } from '@/components/DialogHost';
 import type { SpotlightStep } from '@/components/SpotlightTour';
+import { StyledSelect } from '@/components/StyledSelect';
 import { db, generateId } from '@/lib/db';
 import { I18N, tr } from '@/lib/i18n';
 import type { InventoryCategory, InventoryItem } from '@/types/finance';
@@ -555,17 +556,14 @@ export default function InventarioPage() {
                 <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1">
                   {tr(lang, 'Unidad', 'Unit')}
                 </label>
-                <select
+                <StyledSelect
+                  compact
+                  title={tr(lang, 'Unidad', 'Unit')}
                   value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                  className="w-full px-2 py-2.5 rounded-xl bg-slate-50 dark:bg-[#1D1D20] border border-slate-200 dark:border-white/10 text-xs font-bold"
-                >
-                  {UNIT_OPTIONS.map((u) => (
-                    <option key={u} value={u}>
-                      {u}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setUnit}
+                  triggerClassName="w-full py-2.5 px-2.5 rounded-xl font-bold"
+                  options={UNIT_OPTIONS.map((u) => ({ value: u, label: u }))}
+                />
               </div>
               <div>
                 <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1">

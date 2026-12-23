@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronLeft, HelpCircle, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronLeft, Plus, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { CATEGORY_ICON_OPTIONS, CategoryIcon } from '@/components/CategoryIcon';
 import { confirmDialog, showToast } from '@/components/DialogHost';
 import { HelpSheet } from '@/components/HelpSheet';
+import { StyledSelect } from '@/components/StyledSelect';
 import { db, generateId } from '@/lib/db';
 import { ACCOUNT_COLORS } from '@/lib/presets';
 import type { Category } from '@/types/finance';
@@ -98,10 +99,10 @@ export default function CategoriasPage() {
         <button
           type="button"
           onClick={() => setHelpOpen(true)}
-          className="w-9 h-9 rounded-full border border-slate-300 dark:border-white/20 flex items-center justify-center"
+          className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200/90 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition"
           aria-label="Ayuda"
         >
-          <HelpCircle className="w-4 h-4" />
+          <span className="text-[16px] font-black leading-none select-none">?</span>
         </button>
       </header>
 
@@ -222,7 +223,7 @@ export default function CategoriasPage() {
 
       {/* Nueva categoría / subcategoría Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#F5F5F7] dark:bg-[#0E0E10] flex flex-col max-w-md mx-auto sm:max-w-lg sm:my-4 sm:rounded-3xl overflow-hidden">
+        <div className="fin-sheet-in fixed inset-0 z-50 bg-[#F5F5F7] dark:bg-[#0E0E10] flex flex-col max-w-md mx-auto sm:max-w-lg sm:my-4 sm:rounded-3xl overflow-hidden">
           <header className="px-4 pt-4 pb-3 flex items-center justify-between">
             <button
               type="button"
@@ -277,18 +278,19 @@ export default function CategoriasPage() {
                 <label className="block text-[11px] font-bold uppercase text-slate-400 px-1 mb-1.5">
                   PERTENECE A (OPCIONAL)
                 </label>
-                <select
+                <StyledSelect
                   value={parentId}
-                  onChange={(e) => setParentId(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-sm"
-                >
-                  <option value="">Categoría principal (sin padre)</option>
-                  {grouped.map(({ parent }) => (
-                    <option key={parent.id} value={parent.id}>
-                      {parent.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setParentId}
+                  title="Categoría principal"
+                  triggerClassName="px-4 py-3 rounded-2xl bg-white dark:bg-[#141416] text-sm font-medium"
+                  options={[
+                    { value: '', label: 'Categoría principal (sin padre)' },
+                    ...grouped.map(({ parent }) => ({
+                      value: parent.id,
+                      label: parent.name,
+                    })),
+                  ]}
+                />
               </div>
 
               <div className="rounded-full bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 px-3 py-2.5 flex items-center gap-3">

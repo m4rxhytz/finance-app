@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-const FALLBACK_VERSION = '8.0';
+const FALLBACK_VERSION = '8.0.1';
 
 export interface DownloadProgressEvent {
   percent: number;
@@ -139,6 +139,34 @@ export function parseReleaseNotes(raw: string): { summary: string; items: Releas
 }
 
 export const LOCAL_CHANGELOG_FALLBACK: ReleaseChangelogEntry[] = [
+  {
+    version: '8.0.1',
+    title: 'Finanshin v8.0.1 — Pulido visual y modo oscuro',
+    publishedAt: '',
+    summary: 'Unificación visual en toda la app: selectores modernos, interruptores y control deslizante estilizados, mejoras de contraste en modo oscuro, botones de ayuda unificados y textos actualizados a Finanshin.',
+    items: [
+      {
+        title: 'Selectores modernos en toda la app',
+        text: 'Se reemplazaron todos los menús desplegables nativos por el selector estilizado de Finanshin en Categorías, Deudas, Inventario, Listas, Metas, Recurrentes, Tarjetas, selector de hora y borradores por voz.',
+      },
+      {
+        title: 'Interruptores y control deslizante',
+        text: 'Nuevo interruptor animado adaptado a todas las paletas (incluyendo Grafito en modo oscuro) y control deslizante personalizado en el planificador de Presupuestos.',
+      },
+      {
+        title: 'Contraste mejorado en modo oscuro',
+        text: 'Cobertura explícita de modo oscuro en el editor de monedas, balances adicionales, avisos, alertas y botones principales para evitar texto o controles con bajo contraste.',
+      },
+      {
+        title: 'Ayuda unificada y animaciones',
+        text: 'Todos los botones de ayuda ahora usan el diseño circular ? de Finanshin y los modales de Categorías y Metas tienen animación de entrada suave.',
+      },
+      {
+        title: 'Marca Finanshin actualizada',
+        text: 'Se actualizaron los textos visibles restantes a Finanshin en toda la interfaz.',
+      },
+    ],
+  },
   {
     version: '8.0.0',
     title: 'Finanshin v8.0',

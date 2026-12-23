@@ -11,7 +11,6 @@ import {
   ChevronRight,
   CreditCard,
   Edit3,
-  HelpCircle,
   Plus,
   Search,
   Trash2,
@@ -151,9 +150,10 @@ function DetalleCuentaContent() {
           </button>
           <Link
             href="/tasas"
-            className="w-9 h-9 rounded-full border border-slate-300 dark:border-white/20 flex items-center justify-center"
+            className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200/90 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition"
+            aria-label="Ayuda"
           >
-            <HelpCircle className="w-4 h-4" />
+            <span className="text-[16px] font-black leading-none select-none">?</span>
           </Link>
         </div>
       </header>

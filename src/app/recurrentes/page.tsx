@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronLeft, Copy, HelpCircle, LayoutGrid, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronLeft, Copy, LayoutGrid, Plus, Trash2, X } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { confirmDialog, showToast } from '@/components/DialogHost';
+import { StyledSelect } from '@/components/StyledSelect';
 import { db, generateId, getTodayIsoDate } from '@/lib/db';
 import { formatCurrency } from '@/lib/rates';
 import type { Currency, RecurringItem } from '@/types/finance';
@@ -85,9 +86,10 @@ export default function RecurrentesPage() {
         <h1 className="text-lg font-bold">Recurrentes</h1>
         <Link
           href="/tasas"
-          className="w-9 h-9 rounded-full border border-slate-300 dark:border-white/20 flex items-center justify-center"
+          className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200/90 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition"
+          aria-label="Ayuda"
         >
-          <HelpCircle className="w-4 h-4" />
+          <span className="text-[16px] font-black leading-none select-none">?</span>
         </Link>
       </header>
 
@@ -288,31 +290,31 @@ export default function RecurrentesPage() {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="Monto"
-                  className="col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm tabular-nums text-slate-900 focus:outline-none focus:border-[var(--acc-primary)]"
+                  className="col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#1A1A1E] border border-slate-200 dark:border-white/10 text-sm tabular-nums text-slate-900 dark:text-white focus:outline-none focus:border-[var(--acc-primary)]"
                 />
-                <select
+                <StyledSelect
+                  compact
+                  title="Moneda"
                   value={currency}
-                  onChange={(e) => setCurrency(e.target.value as Currency)}
-                  className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[var(--acc-primary)]"
-                >
-                  <option value="USD">USD</option>
-                  <option value="VES">VES</option>
-                  <option value="USDT">USDT</option>
-                  <option value="EUR">EUR</option>
-                </select>
+                  onChange={(v) => setCurrency(v as Currency)}
+                  triggerClassName="w-full py-2.5 px-3 rounded-xl font-bold"
+                  options={[
+                    { value: 'USD', label: 'USD' },
+                    { value: 'VES', label: 'VES' },
+                    { value: 'USDT', label: 'USDT' },
+                    { value: 'EUR', label: 'EUR' },
+                  ]}
+                />
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <select
+                <StyledSelect
+                  compact
+                  title="Cuenta"
                   value={accountId || accounts[0]?.id || ''}
-                  onChange={(e) => setAccountId(e.target.value)}
-                  className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[var(--acc-primary)]"
-                >
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setAccountId}
+                  triggerClassName="w-full py-2.5 px-3 rounded-xl"
+                  options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+                />
                 <input
                   type="number"
                   min={1}
@@ -320,7 +322,7 @@ export default function RecurrentesPage() {
                   value={dayOfMonth}
                   onChange={(e) => setDayOfMonth(e.target.value)}
                   placeholder="Día del mes"
-                  className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[var(--acc-primary)]"
+                  className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-[#1A1A1E] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[var(--acc-primary)]"
                 />
               </div>
               <button

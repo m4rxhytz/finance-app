@@ -38,6 +38,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
+import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { BalancePillsEditor } from '@/components/BalancePillsEditor';
 import { confirmDialog, showToast } from '@/components/DialogHost';
 import { StyledSelect } from '@/components/StyledSelect';
@@ -647,8 +648,8 @@ function AjustesContent() {
             </span>
             <div>
               <div className="text-sm font-bold text-slate-900">Apoya al creador</div>
-              <div className="text-xs text-slate-500">
-                Finance es 100% gratis · Meta Google Play ($25)
+              <div className="text-xs text-slate-500 dark:text-zinc-400">
+                Finanshin es 100% gratis · Meta Google Play ($25)
               </div>
             </div>
           </div>
@@ -693,8 +694,8 @@ function AjustesContent() {
             </span>
             <div>
               <div className="text-sm font-bold text-slate-900">Sobre mí</div>
-              <div className="text-xs text-slate-500">
-                Historia de Finance y enlace a GitHub
+              <div className="text-xs text-slate-500 dark:text-zinc-400">
+                Historia de Finanshin y enlace a GitHub
               </div>
             </div>
           </div>
@@ -723,7 +724,7 @@ function AjustesContent() {
       )}
 
       <div className="text-center text-[11px] text-slate-400 pt-2">
-        Finanshin v8.0 · Nube Cifrada
+        Finanshin v8.0.1 · Nube Cifrada
       </div>
 
       {/* Focused Sub-Panel Modal */}
@@ -850,38 +851,60 @@ function AjustesContent() {
 
             {activeSection === 'seguridad' && (
               <div className="space-y-4">
-                <label className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer">
+                <div
+                  onClick={() => {
+                    const next = !settings.hideOnLaunch;
+                    updateSettings({ hideOnLaunch: next, hideBalances: next });
+                  }}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer"
+                >
                   <div>
                     <div className="text-xs font-bold">Ocultar saldos al abrir</div>
                     <div className="text-[11px] text-slate-400">
                       Muestra cuadrados privados al iniciar
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <ToggleSwitch
                     checked={Boolean(settings.hideOnLaunch)}
-                    onChange={(e) =>
+                    onChange={(next) =>
                       updateSettings({
-                        hideOnLaunch: e.target.checked,
-                        hideBalances: e.target.checked,
+                        hideOnLaunch: next,
+                        hideBalances: next,
                       })
                     }
-                    className="accent-[var(--acc-primary)] w-4 h-4"
+                    ariaLabel="Ocultar saldos al abrir"
                   />
-                </label>
+                </div>
 
-                <label className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer gap-3">
+                <div
+                  onClick={async () => {
+                    const want = !settings.requireLockOnLaunch;
+                    const hasPin = Boolean(settings.pinCode && settings.pinCode.length === 4);
+                    const hasBio = Boolean(settings.biometricEnabled);
+                    if (want && !hasPin && !hasBio) {
+                      showToast(
+                        'Primero guarda un PIN de 4 dígitos o activa tu huella dactilar.',
+                        'warning'
+                      );
+                      return;
+                    }
+                    await updateSettings({ requireLockOnLaunch: want });
+                    showToast(
+                      want ? 'Bloqueo al abrir activado' : 'Bloqueo al abrir desactivado',
+                      'success'
+                    );
+                  }}
+                  className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer gap-3"
+                >
                   <div>
                     <div className="text-xs font-bold">Pedir PIN o huella al abrir la app</div>
                     <div className="text-[11px] text-slate-400">
                       Bloquea Finanshin cada vez que inicias
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <ToggleSwitch
                     checked={Boolean(settings.requireLockOnLaunch)}
-                    onChange={async (e) => {
-                      const want = e.target.checked;
+                    onChange={async (want) => {
                       const hasPin = Boolean(settings.pinCode && settings.pinCode.length === 4);
                       const hasBio = Boolean(settings.biometricEnabled);
                       if (want && !hasPin && !hasBio) {
@@ -897,11 +920,38 @@ function AjustesContent() {
                         'success'
                       );
                     }}
-                    className="accent-[var(--acc-primary)] w-4 h-4 shrink-0"
+                    ariaLabel="Pedir PIN o huella al abrir la app"
                   />
-                </label>
+                </div>
 
-                <label className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer gap-3">
+                <div
+                  onClick={async () => {
+                    const want = !settings.biometricEnabled;
+                    if (want) {
+                      const bio =
+                        typeof window !== 'undefined'
+                          ? (
+                              window as unknown as {
+                                FinanceBiometric?: { isAvailable?: () => boolean };
+                              }
+                            ).FinanceBiometric
+                          : undefined;
+                      if (bio?.isAvailable && !bio.isAvailable()) {
+                        showToast(
+                          'Este teléfono no tiene huella dactilar configurada.',
+                          'warning'
+                        );
+                        return;
+                      }
+                    }
+                    await updateSettings({ biometricEnabled: want });
+                    showToast(
+                      want ? 'Lector de huellas activado' : 'Lector de huellas desactivado',
+                      'success'
+                    );
+                  }}
+                  className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer gap-3"
+                >
                   <div className="flex items-start gap-2.5">
                     <Fingerprint className="w-4 h-4 text-[var(--acc-text)] shrink-0 mt-0.5" />
                     <div>
@@ -911,11 +961,9 @@ function AjustesContent() {
                       </div>
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <ToggleSwitch
                     checked={Boolean(settings.biometricEnabled)}
-                    onChange={async (e) => {
-                      const want = e.target.checked;
+                    onChange={async (want) => {
                       if (want) {
                         const bio =
                           typeof window !== 'undefined'
@@ -939,9 +987,9 @@ function AjustesContent() {
                         'success'
                       );
                     }}
-                    className="accent-[var(--acc-primary)] w-4 h-4 shrink-0"
+                    ariaLabel="Usar lector de huellas"
                   />
-                </label>
+                </div>
 
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-bold uppercase text-slate-400">
@@ -1054,28 +1102,35 @@ function AjustesContent() {
                       </p>
                     </div>
 
-                    <label className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer gap-3">
+                    <div
+                      onClick={async () => {
+                        const next = !(settings.showInventoryTab !== false);
+                        await updateSettings({ showInventoryTab: next });
+                        showToast(
+                          next ? 'Pestaña Inventario visible' : 'Pestaña Inventario oculta',
+                          'success'
+                        );
+                      }}
+                      className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] p-3.5 cursor-pointer gap-3"
+                    >
                       <div>
                         <div className="text-xs font-bold">Mostrar pestaña Inventario</div>
                         <div className="text-[11px] text-slate-400">
                           Muestra u oculta Inventario en la barra inferior
                         </div>
                       </div>
-                      <input
-                        type="checkbox"
+                      <ToggleSwitch
                         checked={settings.showInventoryTab !== false}
-                        onChange={async (e) => {
-                          await updateSettings({ showInventoryTab: e.target.checked });
+                        onChange={async (next) => {
+                          await updateSettings({ showInventoryTab: next });
                           showToast(
-                            e.target.checked
-                              ? 'Pestaña Inventario visible'
-                              : 'Pestaña Inventario oculta',
+                            next ? 'Pestaña Inventario visible' : 'Pestaña Inventario oculta',
                             'success'
                           );
                         }}
-                        className="accent-[var(--acc-primary)] w-4 h-4 shrink-0"
+                        ariaLabel="Mostrar pestaña Inventario"
                       />
-                    </label>
+                    </div>
                   </>
                 ) : !cloudUser ? (
                   <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-4 text-center space-y-3">
@@ -1297,28 +1352,35 @@ function AjustesContent() {
 
             {activeSection === 'notificaciones' && (
               <div className="space-y-3">
-                <label className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 cursor-pointer">
+                <div
+                  onClick={async () => {
+                    const next = !(settings.notificationsEnabled ?? true);
+                    await updateSettings({ notificationsEnabled: next });
+                    if (next) {
+                      await requestNativeNotificationPermission();
+                    }
+                  }}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] border border-slate-200/80 dark:border-white/10 p-3.5 cursor-pointer"
+                >
                   <div>
-                    <div className="text-xs font-bold text-slate-900">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">
                       Notificación de tasas cada 6 horas
                     </div>
-                    <div className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                    <div className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug mt-0.5">
                       Recibe tasas (USD, EUR y USDT) y avisos de nuevas versiones sin necesidad de abrir la app.
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <ToggleSwitch
                     checked={settings.notificationsEnabled ?? true}
-                    onChange={async (e) => {
-                      const next = e.target.checked;
+                    onChange={async (next) => {
                       await updateSettings({ notificationsEnabled: next });
                       if (next) {
                         await requestNativeNotificationPermission();
                       }
                     }}
-                    className="accent-[var(--acc-primary)] w-4 h-4 shrink-0"
+                    ariaLabel="Notificación de tasas cada 6 horas"
                   />
-                </label>
+                </div>
 
                 <button
                   type="button"
@@ -1329,7 +1391,7 @@ function AjustesContent() {
                       return;
                     }
                     if (res.notified) {
-                      showToast('Notificación enviada: Finance: tasa actualizada', 'success');
+                      showToast('Notificación enviada: Finanshin: tasa actualizada', 'success');
                     } else {
                       await requestNativeNotificationPermission();
                       showToast('Activa el permiso de notificaciones en Android', 'warning');
@@ -1341,9 +1403,9 @@ function AjustesContent() {
                   <span>Probar notificación de tasas ahora</span>
                 </button>
 
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2.5">
-                  <div className="text-[11px] text-slate-600 leading-relaxed">
-                    En teléfonos <strong>Honor / Xiaomi</strong>, desactiva el ahorro de batería (o activa &ldquo;Gestionar manualmente&rdquo; en Inicio de aplicaciones) para recibir notificaciones de tasas y actualizaciones sin abrir Finance.
+                <div className="rounded-2xl bg-slate-50 dark:bg-[#1A1A1D] border border-slate-200/80 dark:border-white/10 p-3.5 space-y-2.5">
+                  <div className="text-[11px] text-slate-600 dark:text-zinc-400 leading-relaxed">
+                    En teléfonos <strong>Honor / Xiaomi</strong>, desactiva el ahorro de batería (o activa &ldquo;Gestionar manualmente&rdquo; en Inicio de aplicaciones) para recibir notificaciones de tasas y actualizaciones sin abrir Finanshin.
                   </div>
                   <button
                     type="button"
@@ -1572,7 +1634,7 @@ function AjustesContent() {
                 />
 
                 <p className="text-[11px] text-slate-400 leading-snug">
-                  Solo se adjunta tu versión de Finance y tipo de dispositivo. Nunca tus datos
+                  Solo se adjunta tu versión de Finanshin y tipo de dispositivo. Nunca tus datos
                   financieros ni saldos.
                 </p>
 
@@ -1633,7 +1695,7 @@ function AjustesContent() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/logo-wordmark.png"
-                    alt="Finance"
+                    alt="Finanshin"
                     className="h-7 w-auto mx-auto rounded-[8px] shadow-sm object-contain"
                   />
                   <p className="text-sm text-slate-700 leading-relaxed">
@@ -1668,8 +1730,8 @@ function AjustesContent() {
                       </svg>
                     </span>
                     <div className="min-w-0 text-left">
-                      <div className="text-sm font-extrabold text-slate-900">
-                        GitHub de Finance
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        GitHub de Finanshin
                       </div>
                       <div className="text-[11px] text-slate-500 truncate">
                         m4rxhytz/finance-app · Código abierto y versiones

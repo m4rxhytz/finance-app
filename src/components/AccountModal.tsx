@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { BankAvatar } from '@/components/BankLogo';
 import { StyledSelect } from '@/components/StyledSelect';
+import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { db, generateId } from '@/lib/db';
 import {
   ACCOUNT_COLORS,
@@ -338,19 +339,11 @@ export function AccountModal({
                   <CircleDollarSign className="w-4 h-4 text-slate-400" />
                   <span>Cuenta en dólares</span>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={currency === 'USD'}
-                  onClick={() => setCurrency((c) => (c === 'USD' ? 'VES' : 'USD'))}
-                  className={`w-12 h-7 rounded-full p-1 transition flex items-center ${
-                    currency === 'USD'
-                      ? 'bg-[#84CC16] justify-end'
-                      : 'bg-slate-200 dark:bg-[#2A2A2E] justify-start'
-                  }`}
-                >
-                  <span className="w-5 h-5 rounded-full bg-white shadow-sm block" />
-                </button>
+                <ToggleSwitch
+                  checked={currency === 'USD'}
+                  onChange={(checked) => setCurrency(checked ? 'USD' : 'VES')}
+                  ariaLabel="Cuenta en dólares"
+                />
               </div>
             ) : !isEditingCash ? (
               <div className="px-4 py-3.5 flex items-center justify-between gap-3">

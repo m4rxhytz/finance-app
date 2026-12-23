@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronLeft, CreditCard as CardIcon, Plus, Trash2, X } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { confirmDialog, showToast } from '@/components/DialogHost';
+import { StyledSelect } from '@/components/StyledSelect';
 import { db, generateId } from '@/lib/db';
 import { formatCurrency } from '@/lib/rates';
 import type { Currency } from '@/types/finance';
@@ -205,17 +206,20 @@ export default function TarjetasPage() {
                   value={limitAmount}
                   onChange={(e) => setLimitAmount(e.target.value)}
                   placeholder="Límite"
-                  className="col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono text-slate-900 focus:outline-none focus:border-[var(--acc-primary)]"
+                  className="col-span-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#1A1A1E] border border-slate-200 dark:border-white/10 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-[var(--acc-primary)]"
                 />
-                <select
+                <StyledSelect
+                  compact
+                  title="Moneda"
                   value={currency}
-                  onChange={(e) => setCurrency(e.target.value as Currency)}
-                  className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[var(--acc-primary)]"
-                >
-                  <option value="USD">USD</option>
-                  <option value="VES">VES</option>
-                  <option value="EUR">EUR</option>
-                </select>
+                  onChange={(v) => setCurrency(v as Currency)}
+                  triggerClassName="w-full py-2.5 px-3 rounded-xl font-bold"
+                  options={[
+                    { value: 'USD', label: 'USD' },
+                    { value: 'VES', label: 'VES' },
+                    { value: 'EUR', label: 'EUR' },
+                  ]}
+                />
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <input

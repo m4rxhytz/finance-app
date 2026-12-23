@@ -76,7 +76,7 @@ export function getPillPriceAndChange(
 function TrendBadge({ pct }: { pct: number | null }) {
   if (pct === null || !Number.isFinite(pct) || Math.abs(pct) < 0.005) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 tabular-nums">
+      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-zinc-400 tabular-nums">
         0.00%
       </span>
     );
@@ -85,7 +85,9 @@ function TrendBadge({ pct }: { pct: number | null }) {
   return (
     <span
       className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
-        up ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+        up
+          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+          : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
       }`}
     >
       {up ? '▲' : '▼'} {up ? '+' : ''}
@@ -161,11 +163,11 @@ export function BalancePillsEditor() {
   return (
     <div className="space-y-5">
       {/* Info note matching strict notification rule */}
-      <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
-        <Info className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+      <div className="rounded-2xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200/80 dark:border-white/10 p-3 flex items-start gap-2.5 text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+        <Info className="w-4 h-4 text-slate-500 dark:text-zinc-400 shrink-0 mt-0.5" />
         <span>
           Las notificaciones automáticas cada 6 horas solo incluyen{' '}
-          <strong className="text-slate-800">USD, EUR y USDT</strong>. Las criptomonedas
+          <strong className="text-slate-800 dark:text-white">USD, EUR y USDT</strong>. Las criptomonedas
           se actualizan dentro de la app.
         </span>
       </div>
@@ -174,10 +176,10 @@ export function BalancePillsEditor() {
       <section className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
+            <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
               Mostradas en Mi balance ({activePills.length})
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400">
               Reordena o quita monedas de la barra principal.
             </p>
           </div>
@@ -186,7 +188,7 @@ export function BalancePillsEditor() {
               type="button"
               onClick={() => refreshRates()}
               disabled={ratesLoading}
-              className="p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition disabled:opacity-60"
+              className="p-2 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-white/15 transition disabled:opacity-60"
               aria-label="Actualizar precios"
               title="Actualizar precios"
             >
@@ -195,7 +197,7 @@ export function BalancePillsEditor() {
             <button
               type="button"
               onClick={restoreDefaults}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold hover:bg-slate-200 transition"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-zinc-200 text-[11px] font-bold hover:bg-slate-200 dark:hover:bg-white/15 transition"
             >
               <RotateCcw className="w-3 h-3" />
               Restaurar
@@ -203,7 +205,7 @@ export function BalancePillsEditor() {
           </div>
         </div>
 
-        <div className="rounded-[22px] bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+        <div className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
           {activePills.map((id, idx) => {
             const meta = getBalancePillMeta(id);
             const info = getPillPriceAndChange(id, rates, ratesHistory);
@@ -217,7 +219,7 @@ export function BalancePillsEditor() {
                   <CurrencyFlagBadge currency={id} size="sm" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-bold text-slate-900">
+                      <span className="text-sm font-bold text-slate-900 dark:text-white">
                         {meta.label}
                       </span>
                       <span className="text-[11px] text-slate-400 truncate">
@@ -225,7 +227,7 @@ export function BalancePillsEditor() {
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="text-[11px] font-semibold text-slate-600 tabular-nums">
+                      <span className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300 tabular-nums">
                         {info.priceText}
                       </span>
                       <TrendBadge pct={info.changePct} />
@@ -238,7 +240,7 @@ export function BalancePillsEditor() {
                     type="button"
                     disabled={idx === 0}
                     onClick={() => movePill(idx, -1)}
-                    className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center disabled:opacity-30"
+                    className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-zinc-200 flex items-center justify-center disabled:opacity-30"
                     aria-label={`Subir ${meta.label}`}
                   >
                     <ChevronUp className="w-3.5 h-3.5" />
@@ -247,7 +249,7 @@ export function BalancePillsEditor() {
                     type="button"
                     disabled={idx === activePills.length - 1}
                     onClick={() => movePill(idx, 1)}
-                    className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center disabled:opacity-30"
+                    className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-zinc-200 flex items-center justify-center disabled:opacity-30"
                     aria-label={`Bajar ${meta.label}`}
                   >
                     <ChevronDown className="w-3.5 h-3.5" />
@@ -277,7 +279,7 @@ export function BalancePillsEditor() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar moneda o cripto..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-full bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-slate-400"
+            className="w-full pl-10 pr-4 py-2.5 rounded-full bg-white dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-slate-400 dark:focus:border-white/30"
           />
         </div>
 
@@ -286,7 +288,7 @@ export function BalancePillsEditor() {
             <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400 px-1">
               Monedas base
             </div>
-            <div className="rounded-[22px] bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+            <div className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
               {fiatItems.map((meta) => {
                 const active = activePills.includes(meta.id);
                 const info = getPillPriceAndChange(meta.id, rates, ratesHistory);
@@ -300,7 +302,7 @@ export function BalancePillsEditor() {
                       <CurrencyFlagBadge currency={meta.id} size="sm" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-bold text-slate-900">
+                          <span className="text-sm font-bold text-slate-900 dark:text-white">
                             {meta.name}
                           </span>
                           <span className="text-[11px] font-semibold text-slate-400">
@@ -308,7 +310,7 @@ export function BalancePillsEditor() {
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-[11px] text-slate-600 tabular-nums">
+                          <span className="text-[11px] text-slate-600 dark:text-zinc-300 tabular-nums">
                             {info.priceText}
                           </span>
                           <TrendBadge pct={info.changePct} />
@@ -321,7 +323,7 @@ export function BalancePillsEditor() {
                       onClick={() => toggleAdd(meta.id)}
                       className={`px-3 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 shrink-0 transition disabled:opacity-40 ${
                         active
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
                           : 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)]'
                       }`}
                     >
@@ -346,7 +348,7 @@ export function BalancePillsEditor() {
             <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400 px-1">
               Criptomonedas populares
             </div>
-            <div className="rounded-[22px] bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+            <div className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
               {cryptoItems.map((meta) => {
                 const active = activePills.includes(meta.id);
                 const info = getPillPriceAndChange(meta.id, rates, ratesHistory);
@@ -360,7 +362,7 @@ export function BalancePillsEditor() {
                       <CurrencyFlagBadge currency={meta.id} size="sm" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-bold text-slate-900">
+                          <span className="text-sm font-bold text-slate-900 dark:text-white">
                             {meta.name}
                           </span>
                           <span className="text-[11px] font-semibold text-slate-400">
@@ -368,7 +370,7 @@ export function BalancePillsEditor() {
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-[11px] font-semibold text-slate-600 tabular-nums">
+                          <span className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300 tabular-nums">
                             {info.priceText}
                           </span>
                           <TrendBadge pct={info.changePct} />
@@ -381,7 +383,7 @@ export function BalancePillsEditor() {
                       onClick={() => toggleAdd(meta.id)}
                       className={`px-3 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 shrink-0 transition disabled:opacity-40 ${
                         active
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
                           : 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)]'
                       }`}
                     >
@@ -402,7 +404,7 @@ export function BalancePillsEditor() {
         )}
 
         {filteredCatalog.length === 0 && (
-          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-6 text-center text-xs text-slate-500">
+          <div className="rounded-2xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200/80 dark:border-white/10 p-6 text-center text-xs text-slate-500 dark:text-zinc-400">
             No se encontró ninguna moneda con &ldquo;{search}&rdquo;.
           </div>
         )}

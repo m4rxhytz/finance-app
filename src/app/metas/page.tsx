@@ -7,7 +7,6 @@ import {
   Check,
   ChevronLeft,
   Flag,
-  HelpCircle,
   Info,
   Plus,
   ShieldCheck,
@@ -20,6 +19,7 @@ import { CategoryIcon, GOAL_ICON_OPTIONS } from '@/components/CategoryIcon';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { confirmDialog, showToast } from '@/components/DialogHost';
 import { HelpSheet } from '@/components/HelpSheet';
+import { StyledSelect } from '@/components/StyledSelect';
 import { db, generateId } from '@/lib/db';
 import { formatCurrency } from '@/lib/rates';
 import type { Currency } from '@/types/finance';
@@ -220,10 +220,10 @@ export default function MetasPage() {
         <button
           type="button"
           onClick={() => setHelpOpen(true)}
-          className="w-9 h-9 rounded-full border border-slate-300 dark:border-white/20 flex items-center justify-center"
+          className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200/90 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition"
           aria-label="Ayuda"
         >
-          <HelpCircle className="w-4 h-4" />
+          <span className="text-[16px] font-black leading-none select-none">?</span>
         </button>
       </header>
 
@@ -488,7 +488,7 @@ export default function MetasPage() {
 
       {/* Full-Screen Nueva Meta Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#F5F5F7] dark:bg-[#0E0E10] flex flex-col max-w-md mx-auto sm:max-w-lg sm:my-4 sm:rounded-3xl overflow-hidden">
+        <div className="fin-sheet-in fixed inset-0 z-50 bg-[#F5F5F7] dark:bg-[#0E0E10] flex flex-col max-w-md mx-auto sm:max-w-lg sm:my-4 sm:rounded-3xl overflow-hidden">
           <header className="px-4 pt-4 pb-3 flex items-center justify-between">
             <button
               type="button"
@@ -561,16 +561,18 @@ export default function MetasPage() {
                   <label className="block text-[11px] font-bold uppercase text-slate-400 px-1 mb-1">
                     MONEDA
                   </label>
-                  <select
+                  <StyledSelect
+                    title="Moneda"
                     value={currency}
-                    onChange={(e) => setCurrency(e.target.value as Currency)}
-                    className="w-full px-3 py-3 rounded-2xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-xs font-bold"
-                  >
-                    <option value="USD">USD</option>
-                    <option value="USDT">USDT</option>
-                    <option value="EUR">EUR</option>
-                    <option value="VES">VES</option>
-                  </select>
+                    onChange={(v) => setCurrency(v as Currency)}
+                    triggerClassName="px-3 py-3 rounded-2xl bg-white dark:bg-[#141416] text-xs font-bold"
+                    options={[
+                      { value: 'USD', label: 'USD' },
+                      { value: 'USDT', label: 'USDT' },
+                      { value: 'EUR', label: 'EUR' },
+                      { value: 'VES', label: 'VES' },
+                    ]}
+                  />
                 </div>
               </div>
 

@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit3,
-  HelpCircle,
   PieChart,
   Plus,
   Trash2,
@@ -447,7 +446,7 @@ export default function PresupuestosPage() {
           target: 'wizard-currency',
           title: 'Moneda de ingreso',
           description:
-            'Escribe tus ingresos esperados en USD o en Bolívares; Finance convierte todo automáticamente a tasa BCV.',
+            'Escribe tus ingresos esperados en USD o en Bolívares; Finanshin convierte todo automáticamente a tasa BCV.',
           padding: 6,
           radius: 999,
         },
@@ -563,7 +562,7 @@ export default function PresupuestosPage() {
         target: 'nav-tabs',
         title: 'Barra de navegación',
         description:
-          'Cambia entre Inicio, Presupuestos y el Menú con todas las herramientas de Finance.',
+          'Cambia entre Inicio, Presupuestos y el Menú con todas las herramientas de Finanshin.',
         padding: 4,
         radius: 18,
       },
@@ -576,10 +575,10 @@ export default function PresupuestosPage() {
         <button
           type="button"
           onClick={() => setHelpOpen(true)}
-          className="w-9 h-9 rounded-full border border-slate-300 dark:border-white/20 flex items-center justify-center text-slate-600 dark:text-zinc-200"
+          className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200/90 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition"
           aria-label="Ayuda"
         >
-          <HelpCircle className="w-4 h-4" />
+          <span className="text-[16px] font-black leading-none select-none">?</span>
         </button>
       </div>
 
@@ -830,7 +829,7 @@ export default function PresupuestosPage() {
                   key={idx}
                   className={`h-1.5 rounded-full transition ${
                     idx <= step
-                      ? 'bg-[#84CC16] dark:bg-[var(--acc-primary)]'
+                      ? 'bg-[var(--acc-primary)]'
                       : 'bg-slate-300 dark:bg-white/15'
                   }`}
                 />
@@ -840,10 +839,10 @@ export default function PresupuestosPage() {
             <button
               type="button"
               onClick={() => setHelpOpen(true)}
-              className="w-9 h-9 rounded-full border border-slate-300 dark:border-white/20 flex items-center justify-center text-slate-600 dark:text-zinc-200 shrink-0"
+              className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200/90 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition shrink-0"
               aria-label="Ayuda del planificador"
             >
-              <HelpCircle className="w-4 h-4" />
+              <span className="text-[16px] font-black leading-none select-none">?</span>
             </button>
           </header>
 
@@ -1234,7 +1233,7 @@ export default function PresupuestosPage() {
                         step={5}
                         value={savingsPct}
                         onChange={(e) => setSavingsPct(Number(e.target.value))}
-                        className="w-full accent-[var(--acc-primary)]"
+                        className="w-full fin-range"
                       />
                     </div>
                   ) : (

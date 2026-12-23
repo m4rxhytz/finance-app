@@ -15,7 +15,6 @@ import {
   ChevronRight,
   Clock,
   Delete,
-  HelpCircle,
   Loader2,
   Mic,
   MicOff,
@@ -35,6 +34,8 @@ import { CategoryIcon } from '@/components/CategoryIcon';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { confirmDialog, showToast } from '@/components/DialogHost';
 import { HelpSheet } from '@/components/HelpSheet';
+import { StyledSelect } from '@/components/StyledSelect';
+import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { parseTransactionsClient } from '@/lib/ai-client';
 import {
   buildIsoTimestamp,
@@ -833,9 +834,10 @@ export function QuickEntryModal() {
           <button
             type="button"
             onClick={() => setVoiceHelpOpen(true)}
-            className="w-10 h-10 rounded-full border border-slate-300 dark:border-white/20 flex items-center justify-center text-slate-500"
+            className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200/90 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition"
+            aria-label="Ayuda"
           >
-            <HelpCircle className="w-4 h-4" />
+            <span className="text-[16px] font-black leading-none select-none">?</span>
           </button>
         ) : txType !== 'transfer' ? (
           <div className="relative">
@@ -971,17 +973,20 @@ export function QuickEntryModal() {
                     className="p-3.5 rounded-2xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 space-y-2.5"
                   >
                     <div className="grid grid-cols-3 gap-2">
-                      <select
+                      <StyledSelect
+                        compact
+                        title="Tipo"
                         value={draft.type}
-                        onChange={(e) =>
-                          updateDraft(idx, { type: e.target.value as TransactionType })
+                        onChange={(v) =>
+                          updateDraft(idx, { type: v as TransactionType })
                         }
-                        className="px-2 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] text-xs font-semibold"
-                      >
-                        <option value="expense">Egreso</option>
-                        <option value="income">Ingreso</option>
-                        <option value="transfer">Transfer.</option>
-                      </select>
+                        triggerClassName="w-full px-2 py-2 rounded-xl"
+                        options={[
+                          { value: 'expense', label: 'Egreso' },
+                          { value: 'income', label: 'Ingreso' },
+                          { value: 'transfer', label: 'Transfer.' },
+                        ]}
+                      />
                       <input
                         type="number"
                         step="any"
@@ -993,18 +998,21 @@ export function QuickEntryModal() {
                         }
                         className="px-2 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] text-xs font-bold tabular-nums"
                       />
-                      <select
+                      <StyledSelect
+                        compact
+                        title="Moneda"
                         value={draft.currency}
-                        onChange={(e) =>
-                          updateDraft(idx, { currency: e.target.value as Currency })
+                        onChange={(v) =>
+                          updateDraft(idx, { currency: v as Currency })
                         }
-                        className="px-2 py-2 rounded-xl bg-slate-50 dark:bg-[#1D1D20] text-xs font-semibold"
-                      >
-                        <option value="VES">VES</option>
-                        <option value="USD">USD</option>
-                        <option value="USDT">USDT</option>
-                        <option value="EUR">EUR</option>
-                      </select>
+                        triggerClassName="w-full px-2 py-2 rounded-xl"
+                        options={[
+                          { value: 'VES', label: 'VES' },
+                          { value: 'USD', label: 'USD' },
+                          { value: 'USDT', label: 'USDT' },
+                          { value: 'EUR', label: 'EUR' },
+                        ]}
+                      />
                     </div>
                     <input
                       type="text"
@@ -1131,9 +1139,9 @@ export function QuickEntryModal() {
             </div>
 
             {exceedsBalance && fromAccObj && (
-              <div className="w-full rounded-2xl bg-[#FFF4E0] border border-amber-400/50 px-3.5 py-2 flex items-center gap-2 text-left">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span className="text-[11px] font-semibold text-amber-900 leading-snug">
+              <div className="w-full rounded-2xl bg-[#FFF4E0] dark:bg-amber-500/15 border border-amber-400/50 dark:border-amber-500/30 px-3.5 py-2 flex items-center gap-2 text-left">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
+                <span className="text-[11px] font-semibold text-amber-900 dark:text-amber-200 leading-snug">
                   Esto excede tu saldo disponible en {fromAccObj.name} (
                   {formatCurrency(Math.max(0, availableAccBalance), fromAccObj.currency)}).
                 </span>
@@ -1306,9 +1314,9 @@ export function QuickEntryModal() {
 
             {/* Exceeds available funds warning */}
             {exceedsBalance && fromAccObj && (
-              <div className="w-full rounded-2xl bg-[#FFF4E0] border border-amber-400/50 px-3.5 py-2 flex items-center gap-2 text-left">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span className="text-[11px] font-semibold text-amber-900 leading-snug">
+              <div className="w-full rounded-2xl bg-[#FFF4E0] dark:bg-amber-500/15 border border-amber-400/50 dark:border-amber-500/30 px-3.5 py-2 flex items-center gap-2 text-left">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
+                <span className="text-[11px] font-semibold text-amber-900 dark:text-amber-200 leading-snug">
                   Esto excede tus ingresos/saldo disponible en {fromAccObj.name} (
                   {formatCurrency(Math.max(0, availableAccBalance), fromAccObj.currency)}).
                 </span>
@@ -1810,15 +1818,18 @@ export function QuickEntryModal() {
                 </div>
               </div>
 
-              <label className="flex items-center gap-2.5 text-xs font-medium cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={createReceivableOnShare}
-                  onChange={(e) => setCreateReceivableOnShare(e.target.checked)}
-                  className="accent-[var(--acc-primary)]"
-                />
+              <div
+                onClick={() => setCreateReceivableOnShare((v) => !v)}
+                className="flex items-center justify-between gap-3 text-xs font-medium cursor-pointer rounded-xl bg-slate-50 dark:bg-[#1A1A1E] border border-slate-200/70 dark:border-white/10 px-3 py-2.5"
+              >
                 <span>Anotar automáticamente la parte ajena en Por cobrar</span>
-              </label>
+                <ToggleSwitch
+                  size="sm"
+                  checked={createReceivableOnShare}
+                  onChange={setCreateReceivableOnShare}
+                  ariaLabel="Anotar automáticamente la parte ajena en Por cobrar"
+                />
+              </div>
 
               {shareStatusMsg && (
                 <p className="text-xs font-semibold text-[var(--acc-text)]">

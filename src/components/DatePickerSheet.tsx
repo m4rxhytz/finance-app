@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, Clock, X } from 'lucide-react';
+import { StyledSelect } from '@/components/StyledSelect';
 import { formatMonthLabel, shiftMonthKey } from '@/lib/date-utils';
 import {
   getCurrentMonthKey,
@@ -281,31 +282,29 @@ export function DatePickerSheet({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <select
-                  value={draftH12}
-                  onChange={(e) => setDraftH12(Number.parseInt(e.target.value, 10))}
-                  aria-label="Hora"
-                  className="px-2 py-1.5 rounded-xl bg-white dark:bg-[#131315] border border-slate-200 dark:border-white/10 text-sm font-bold text-slate-900 dark:text-white tabular-nums"
-                >
-                  {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
-                    <option key={h} value={h}>
-                      {String(h).padStart(2, '0')}
-                    </option>
-                  ))}
-                </select>
+                <StyledSelect
+                  compact
+                  title="Hora"
+                  value={String(draftH12)}
+                  onChange={(v) => setDraftH12(Number.parseInt(v, 10))}
+                  triggerClassName="px-2 py-1.5 rounded-xl bg-white dark:bg-[#131315] text-sm font-bold tabular-nums"
+                  options={Array.from({ length: 12 }, (_, i) => i + 1).map((h) => ({
+                    value: String(h),
+                    label: String(h).padStart(2, '0'),
+                  }))}
+                />
                 <span className="text-sm font-bold text-slate-400">:</span>
-                <select
-                  value={draftMin}
-                  onChange={(e) => setDraftMin(Number.parseInt(e.target.value, 10))}
-                  aria-label="Minutos"
-                  className="px-2 py-1.5 rounded-xl bg-white dark:bg-[#131315] border border-slate-200 dark:border-white/10 text-sm font-bold text-slate-900 dark:text-white tabular-nums"
-                >
-                  {Array.from({ length: 60 }, (_, i) => i).map((m) => (
-                    <option key={m} value={m}>
-                      {String(m).padStart(2, '0')}
-                    </option>
-                  ))}
-                </select>
+                <StyledSelect
+                  compact
+                  title="Minutos"
+                  value={String(draftMin)}
+                  onChange={(v) => setDraftMin(Number.parseInt(v, 10))}
+                  triggerClassName="px-2 py-1.5 rounded-xl bg-white dark:bg-[#131315] text-sm font-bold tabular-nums"
+                  options={Array.from({ length: 60 }, (_, i) => i).map((m) => ({
+                    value: String(m),
+                    label: String(m).padStart(2, '0'),
+                  }))}
+                />
 
                 <div className="inline-flex rounded-xl bg-slate-200/80 dark:bg-[#131315] p-0.5 border border-transparent dark:border-white/10">
                   {(['AM', 'PM'] as const).map((p) => (

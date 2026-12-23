@@ -71,31 +71,31 @@ export function AddBalancePickerSheet({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="fin-sheet-in w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white border border-slate-200/80 px-5 pt-3 space-y-4 max-h-[82vh] overflow-y-auto shadow-2xl"
+        className="fin-sheet-in w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 px-5 pt-3 space-y-4 max-h-[82vh] overflow-y-auto shadow-2xl"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
       >
-        <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto sm:hidden" />
+        <div className="w-10 h-1.5 rounded-full bg-slate-200 dark:bg-white/15 mx-auto sm:hidden" />
 
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-extrabold text-slate-900">
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
               Agregar balances
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
               Elige las monedas que quieres mostrar en Mis balances.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 shrink-0"
+            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 dark:text-zinc-300 shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+        <div className="rounded-2xl bg-white dark:bg-[#1A1A1E] border border-slate-200/80 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
           {EXTRA_BALANCE_COINS.map((coin) => {
             const meta =
               BALANCE_PILL_CATALOG.find((p) => p.id === coin) ??
@@ -119,13 +119,13 @@ export function AddBalancePickerSheet({
                 key={coin}
                 type="button"
                 onClick={() => toggleCoin(coin)}
-                className="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition"
+                className="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-white/5 transition"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <CurrencyFlagBadge currency={coin} size="sm" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-bold text-slate-900">
+                      <span className="text-sm font-bold text-slate-900 dark:text-white">
                         {meta.name}
                       </span>
                       <span className="text-[11px] font-semibold text-slate-400">
@@ -133,7 +133,7 @@ export function AddBalancePickerSheet({
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="text-[11px] text-slate-600 tabular-nums">
+                      <span className="text-[11px] text-slate-600 dark:text-zinc-300 tabular-nums">
                         {priceText}
                       </span>
                       {changePct !== null &&
@@ -142,8 +142,8 @@ export function AddBalancePickerSheet({
                           <span
                             className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
                               changePct > 0
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-rose-50 text-rose-700'
+                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
                             }`}
                           >
                             {changePct > 0 ? '▲ +' : '▼ '}
@@ -157,7 +157,7 @@ export function AddBalancePickerSheet({
                 <span
                   className={`px-3 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 shrink-0 ${
                     active
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
                       : 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)]'
                   }`}
                 >
@@ -309,20 +309,20 @@ export function ExtraBalanceDetailSheet({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="fin-sheet-in w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white border border-slate-200/80 px-5 pt-3 space-y-4 max-h-[86vh] overflow-y-auto shadow-2xl"
+        className="fin-sheet-in w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 px-5 pt-3 space-y-4 max-h-[86vh] overflow-y-auto shadow-2xl"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 22px)' }}
       >
-        <div className="w-10 h-1.5 rounded-full bg-slate-200 mx-auto sm:hidden" />
+        <div className="w-10 h-1.5 rounded-full bg-slate-200 dark:bg-white/15 mx-auto sm:hidden" />
 
         {/* Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <CurrencyFlagBadge currency={coin} size="sm" />
             <div className="min-w-0">
-              <h3 className="text-base font-extrabold text-slate-900 truncate">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white truncate">
                 Balance en {meta.name}
               </h3>
-              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 tabular-nums">
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
                 <span>
                   {coin === 'EUR'
                     ? `Bs ${formatRate(rates.bcvEur)} / €`
@@ -332,8 +332,8 @@ export function ExtraBalanceDetailSheet({
                   <span
                     className={`font-bold px-1.5 py-0.5 rounded-full text-[10px] ${
                       cryptoEntry.change24hPct > 0
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-rose-50 text-rose-700'
+                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
                     }`}
                   >
                     {cryptoEntry.change24hPct > 0 ? '▲ +' : '▼ '}
@@ -347,7 +347,7 @@ export function ExtraBalanceDetailSheet({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 shrink-0"
+            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 dark:text-zinc-300 shrink-0"
             aria-label="Cerrar"
           >
             <X className="w-4 h-4" />
@@ -355,19 +355,19 @@ export function ExtraBalanceDetailSheet({
         </div>
 
         {/* Summary + USD / Bs Toggle */}
-        <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-2.5">
+        <div className="rounded-2xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200/80 dark:border-white/10 p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-slate-400">
               Total acumulado
             </span>
-            <div className="inline-flex rounded-full bg-slate-200/80 p-0.5 text-[11px] font-bold">
+            <div className="inline-flex rounded-full bg-slate-200/80 dark:bg-white/10 p-0.5 text-[11px] font-bold">
               <button
                 type="button"
                 onClick={() => onToggleMode('USD')}
                 className={`px-2.5 py-1 rounded-full transition ${
                   displayMode === 'USD'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-500'
+                    ? 'bg-white dark:bg-[#2C2C32] text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500 dark:text-zinc-400'
                 }`}
               >
                 USD
@@ -377,8 +377,8 @@ export function ExtraBalanceDetailSheet({
                 onClick={() => onToggleMode('VES')}
                 className={`px-2.5 py-1 rounded-full transition ${
                   displayMode === 'VES'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-500'
+                    ? 'bg-white dark:bg-[#2C2C32] text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500 dark:text-zinc-400'
                 }`}
               >
                 Bs
@@ -386,7 +386,7 @@ export function ExtraBalanceDetailSheet({
             </div>
           </div>
 
-          <div className="text-2xl font-extrabold text-slate-900 tabular-nums">
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
             {formatExtraCoinAmount(totalAmount, coin, hide)}
           </div>
           <div className="text-sm font-bold text-[var(--acc-text)] tabular-nums">
@@ -417,23 +417,23 @@ export function ExtraBalanceDetailSheet({
         ) : (
           <form
             onSubmit={handleSaveHolding}
-            className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3"
+            className="rounded-2xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200/80 dark:border-white/10 p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-slate-900">
+              <span className="text-xs font-extrabold text-slate-900 dark:text-white">
                 Agregar saldo en {meta.label}
               </span>
               <button
                 type="button"
                 onClick={() => setAdding(false)}
-                className="text-[11px] font-semibold text-slate-500"
+                className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400"
               >
                 Cancelar
               </button>
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">
                 Cantidad ({meta.label})
               </label>
               <input
@@ -442,20 +442,20 @@ export function ExtraBalanceDetailSheet({
                 value={amountInput}
                 onChange={(e) => setAmountInput(e.target.value)}
                 placeholder={coin === 'BTC' ? '0.005' : coin === 'ETH' ? '0.1' : '10'}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-900 tabular-nums focus:outline-none focus:border-slate-400"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-sm font-bold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:border-slate-400 dark:focus:border-white/30"
                 autoFocus
               />
               {parsedAmount > 0 && (
-                <div className="mt-1.5 flex items-center gap-2 text-[11px] font-semibold text-slate-600 tabular-nums flex-wrap">
+                <div className="mt-1.5 flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-zinc-300 tabular-nums flex-wrap">
                   <span>≈ {formatCurrency(previewUsd, 'USD')}</span>
-                  <span className="text-slate-300">·</span>
+                  <span className="text-slate-300 dark:text-zinc-600">·</span>
                   <span>≈ {formatCurrency(previewVes, 'VES')}</span>
                 </div>
               )}
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">
                 ¿De qué cuenta o billetera es?
               </label>
               <StyledSelect
@@ -500,7 +500,7 @@ export function ExtraBalanceDetailSheet({
                     subtitle: 'Escribe el nombre manualmente',
                     group: 'Personalizada',
                     icon: (
-                      <span className="w-6 h-6 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center">
+                      <span className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-600 dark:text-zinc-300 flex items-center justify-center">
                         <Plus className="w-3.5 h-3.5" />
                       </span>
                     ),
@@ -515,7 +515,7 @@ export function ExtraBalanceDetailSheet({
                 value={customAccountName}
                 onChange={(e) => setCustomAccountName(e.target.value)}
                 placeholder="Nombre de la cuenta o wallet"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none"
               />
             )}
 
@@ -524,7 +524,7 @@ export function ExtraBalanceDetailSheet({
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
               placeholder="Nota opcional (ej. Ahorro largo plazo)"
-              className="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none"
+              className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none"
             />
 
             <button
@@ -538,7 +538,7 @@ export function ExtraBalanceDetailSheet({
         )}
 
         {/* Saved Holdings List */}
-        <div className="rounded-2xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+        <div className="rounded-2xl bg-white dark:bg-[#1A1A1E] border border-slate-200/80 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
           {holdings.length === 0 ? (
             <div className="p-5 text-center text-xs text-slate-400">
               Aún no has agregado dinero en {meta.name}. Toca &ldquo;Agregar dinero&rdquo; arriba.
@@ -561,10 +561,10 @@ export function ExtraBalanceDetailSheet({
                       size="sm"
                     />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                         {h.accountName}
                       </div>
-                      <div className="text-[11px] text-slate-500 tabular-nums">
+                      <div className="text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
                         {formatExtraCoinAmount(h.amount, coin, hide)}
                       </div>
                       {h.note && (
@@ -577,7 +577,7 @@ export function ExtraBalanceDetailSheet({
 
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right tabular-nums">
-                      <div className="text-xs font-extrabold text-slate-900">
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-white">
                         {displayMode === 'VES'
                           ? formatCurrency(hVes, 'VES', { hide })
                           : formatCurrency(hUsd, 'USD', { hide })}
@@ -591,7 +591,7 @@ export function ExtraBalanceDetailSheet({
                     <button
                       type="button"
                       onClick={() => handleDeleteHolding(h.id, h.accountName)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition"
                       aria-label="Eliminar"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

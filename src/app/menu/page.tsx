@@ -553,10 +553,10 @@ export default function MenuPage() {
                 )}
 
                 {needsInstallPerm && (
-                  <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 space-y-2.5">
+                  <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-3.5 space-y-2.5">
                     <div className="flex items-start gap-2.5">
-                      <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                      <div className="text-xs text-amber-900 leading-relaxed">
+                      <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0 mt-0.5" />
+                      <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
                         <span className="font-bold">Un último paso:</span> activa{' '}
                         <em>Permitir instalar apps desconocidas</em> para que Finanshin pueda
                         aplicar la actualización automáticamente.
@@ -607,13 +607,13 @@ export default function MenuPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex items-center gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 p-4 flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-300 shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-emerald-900">
+                    <div className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
                       Tu app está actualizada
                     </div>
-                    <div className="text-[11px] text-emerald-700">
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-300/90">
                       {formattedCheckedAt
                         ? `Última comprobación: ${formattedCheckedAt}`
                         : 'No hay actualizaciones pendientes.'}

@@ -25,6 +25,7 @@ import {
 import { useApp } from '@/components/AppProvider';
 import { confirmDialog, showToast } from '@/components/DialogHost';
 import { StyledSelect } from '@/components/StyledSelect';
+import { ToggleSwitch } from '@/components/ToggleSwitch';
 import {
   checkSupabaseHealthAdmin,
   createAnnouncementAdmin,
@@ -236,20 +237,20 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={() => router.back()}
-            className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-700"
+            className="w-10 h-10 rounded-full bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-700 dark:text-zinc-200"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-lg font-extrabold text-slate-900">Administrador</h1>
+          <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">Administrador</h1>
           <div className="w-10" />
         </header>
 
-        <div className="rounded-[24px] bg-white border border-slate-200 p-8 text-center space-y-3">
-          <span className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+        <div className="rounded-[24px] bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 p-8 text-center space-y-3">
+          <span className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-zinc-300 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </span>
-          <h2 className="text-base font-extrabold text-slate-900">Acceso restringido</h2>
-          <p className="text-xs text-slate-500 leading-relaxed">
+          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">Acceso restringido</h2>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
             Este panel solo está disponible para el administrador autorizado en la nube.
           </p>
           <Link
@@ -378,9 +379,9 @@ export default function AdminPage() {
       if (editingReleaseId) {
         await updateCloudReleaseAdmin(editingReleaseId, {
           version: relVersion.trim().replace(/^v/i, ''),
-          title: relTitle.trim() || `Finance v${relVersion.trim()}`,
+          title: relTitle.trim() || `Finanshin v${relVersion.trim()}`,
           apk_url: relUrl.trim(),
-          apk_name: relName.trim() || `Finance-v${relVersion.trim()}.apk`,
+          apk_name: relName.trim() || `Finanshin-v${relVersion.trim()}.apk`,
           notes: relNotes.trim(),
           is_mandatory: relMandatory,
         });
@@ -388,9 +389,9 @@ export default function AdminPage() {
       } else {
         await publishCloudReleaseAdmin({
           version: relVersion,
-          title: relTitle || `Finance v${relVersion}`,
+          title: relTitle || `Finanshin v${relVersion}`,
           apk_url: relUrl,
-          apk_name: relName || `Finance-v${relVersion}.apk`,
+          apk_name: relName || `Finanshin-v${relVersion}.apk`,
           notes: relNotes,
           is_mandatory: relMandatory,
         });
@@ -473,7 +474,7 @@ export default function AdminPage() {
   };
 
   const handlePreviewNotification = async () => {
-    const title = notifTitle.trim() || 'Prueba de Finance';
+    const title = notifTitle.trim() || 'Prueba de Finanshin';
     const body = notifBody.trim() || 'Así se verá tu notificación en el teléfono de los usuarios.';
     const ok = await notifyAdminMessageNative({
       id: `preview-${Date.now()}`,
@@ -516,19 +517,19 @@ export default function AdminPage() {
         <button
           type="button"
           onClick={() => router.back()}
-          className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-700"
+          className="w-10 h-10 rounded-full bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-700 dark:text-zinc-200"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
         <div className="flex items-center gap-1.5">
           <Shield className="w-4 h-4 text-[var(--acc-text)]" />
-          <h1 className="text-lg font-extrabold text-slate-900">Admin Panel</h1>
+          <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">Admin Panel</h1>
         </div>
         <button
           type="button"
           onClick={loadAll}
           disabled={loading}
-          className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-700 disabled:opacity-50"
+          className="w-10 h-10 rounded-full bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-700 dark:text-zinc-200 disabled:opacity-50"
           aria-label="Actualizar"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -545,14 +546,16 @@ export default function AdminPage() {
             className={`px-3.5 py-2 rounded-full text-xs font-bold shrink-0 inline-flex items-center gap-1.5 transition ${
               tab === t.id
                 ? 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)] shadow-sm'
-                : 'bg-white border border-slate-200 text-slate-600'
+                : 'bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300'
             }`}
           >
             <span>{t.label}</span>
             {t.badge !== undefined && t.badge > 0 && (
               <span
                 className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold flex items-center justify-center ${
-                  tab === t.id ? 'bg-white text-slate-900' : 'bg-rose-500 text-white'
+                  tab === t.id
+                    ? 'bg-[var(--acc-on-primary)] text-[var(--acc-primary)]'
+                    : 'bg-rose-500 text-white'
                 }`}
               >
                 {t.badge}
@@ -566,39 +569,39 @@ export default function AdminPage() {
       {tab === 'resumen' && (
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-[20px] bg-white border border-slate-200/80 p-3 text-center">
+            <div className="rounded-[20px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-3 text-center">
               <div className="text-[10px] font-bold text-slate-400 uppercase">Total</div>
-              <div className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+              <div className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">
                 {stats?.total_users ?? 0}
               </div>
             </div>
-            <div className="rounded-[20px] bg-white border border-slate-200/80 p-3 text-center">
+            <div className="rounded-[20px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-3 text-center">
               <div className="text-[10px] font-bold text-slate-400 uppercase">Hoy (24h)</div>
-              <div className="text-xl font-extrabold text-emerald-600 tabular-nums mt-0.5">
+              <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
                 {stats?.active_last_24h ?? 0}
               </div>
             </div>
-            <div className="rounded-[20px] bg-white border border-slate-200/80 p-3 text-center">
+            <div className="rounded-[20px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-3 text-center">
               <div className="text-[10px] font-bold text-slate-400 uppercase">7 días</div>
-              <div className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+              <div className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">
                 {stats?.active_last_7d ?? 0}
               </div>
             </div>
-            <div className="rounded-[20px] bg-white border border-slate-200/80 p-3 text-center">
+            <div className="rounded-[20px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-3 text-center">
               <div className="text-[10px] font-bold text-slate-400 uppercase">30 días</div>
-              <div className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+              <div className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">
                 {stats?.active_last_30d ?? 0}
               </div>
             </div>
-            <div className="rounded-[20px] bg-white border border-slate-200/80 p-3 text-center">
+            <div className="rounded-[20px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-3 text-center">
               <div className="text-[10px] font-bold text-slate-400 uppercase">Respaldos</div>
-              <div className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+              <div className="text-xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">
                 {stats?.total_encrypted_backups ?? 0}
               </div>
             </div>
-            <div className="rounded-[20px] bg-white border border-slate-200/80 p-3 text-center">
+            <div className="rounded-[20px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-3 text-center">
               <div className="text-[10px] font-bold text-slate-400 uppercase">Antiguas</div>
-              <div className="text-xl font-extrabold text-amber-600 tabular-nums mt-0.5">
+              <div className="text-xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums mt-0.5">
                 {stats?.outdated_users ?? 0}
               </div>
             </div>
@@ -608,7 +611,7 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={() => setTab('reportes')}
-              className="w-full rounded-[20px] bg-sky-50 border border-sky-200 px-4 py-3 flex items-center justify-between text-xs font-bold text-sky-800"
+              className="w-full rounded-[20px] bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 px-4 py-3 flex items-center justify-between text-xs font-bold text-sky-800 dark:text-sky-200"
             >
               <span className="inline-flex items-center gap-2">
                 <MessageSquare className="w-4 h-4" />
@@ -621,8 +624,8 @@ export default function AdminPage() {
           )}
 
           {/* 7-day signups mini chart */}
-          <section className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-3">
-            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
+          <section className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-3">
+            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
               Registros nuevos (últimos 7 días)
             </h2>
             {dailySignups.length === 0 ? (
@@ -634,7 +637,7 @@ export default function AdminPage() {
                   const label = d.day.slice(5);
                   return (
                     <div key={d.day} className="flex flex-col items-center gap-1 h-full justify-end">
-                      <span className="text-[10px] font-bold text-slate-600 tabular-nums">
+                      <span className="text-[10px] font-bold text-slate-600 dark:text-zinc-300 tabular-nums">
                         {d.count}
                       </span>
                       <div
@@ -649,8 +652,8 @@ export default function AdminPage() {
             )}
           </section>
 
-          <section className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-2.5">
-            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
+          <section className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-2.5">
+            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
               Distribución por versión
             </h2>
             {(stats?.version_breakdown ?? []).length === 0 ? (
@@ -658,8 +661,8 @@ export default function AdminPage() {
             ) : (
               stats!.version_breakdown.map((v) => (
                 <div key={v.version} className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-800">v{v.version}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-slate-100 font-bold text-slate-600 tabular-nums">
+                  <span className="font-bold text-slate-800 dark:text-zinc-200">v{v.version}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 font-bold text-slate-600 dark:text-zinc-300 tabular-nums">
                     {v.count}
                   </span>
                 </div>
@@ -667,25 +670,25 @@ export default function AdminPage() {
             )}
           </section>
 
-          <section className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-2.5">
-            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 flex items-center gap-1.5">
+          <section className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-2.5">
+            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5" />
               <span>Usuarios recientes</span>
             </h2>
             {(stats?.recent_users ?? []).length === 0 ? (
               <p className="text-xs text-slate-400">Sin usuarios todavía.</p>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-100 dark:divide-white/5">
                 {stats!.recent_users.map((u, i) => (
                   <div
                     key={`${u.display_name}-${i}`}
                     className="py-2 flex items-center justify-between text-xs gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900 truncate flex items-center gap-1.5">
+                      <div className="font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
                         <span className="truncate">{u.display_name}</span>
                         {u.is_beta_tester && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-extrabold shrink-0">
+                          <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[9px] font-extrabold shrink-0">
                             Beta
                           </span>
                         )}
@@ -694,7 +697,7 @@ export default function AdminPage() {
                         {u.platform} · {new Date(u.last_seen_at).toLocaleDateString('es-VE')}
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-600 tabular-nums shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-[10px] font-bold text-slate-600 dark:text-zinc-300 tabular-nums shrink-0">
                       v{u.app_version}
                     </span>
                   </div>
@@ -708,11 +711,11 @@ export default function AdminPage() {
       {/* ===== TAB 2: REPORTES ===== */}
       {tab === 'reportes' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white border border-slate-200/80 px-3.5 py-2.5">
-            <div className="text-[11px] font-semibold text-slate-600">
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5">
+            <div className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300">
               Filtro automático de textos fuera de lugar
               {flaggedCount > 0 && (
-                <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">
+                <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
                   {flaggedCount} filtrado(s)
                 </span>
               )}
@@ -723,7 +726,7 @@ export default function AdminPage() {
               className={`px-3 py-1 rounded-full text-[10px] font-bold shrink-0 transition ${
                 hideFlagged
                   ? 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)]'
-                  : 'bg-slate-100 text-slate-600'
+                  : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-zinc-300'
               }`}
             >
               {hideFlagged ? 'Ocultando' : 'Mostrando'}
@@ -746,7 +749,7 @@ export default function AdminPage() {
                 className={`py-2 rounded-xl text-[11px] font-bold border ${
                   feedbackFilter === opt.id
                     ? 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)] border-transparent'
-                    : 'bg-white text-slate-600 border-slate-200'
+                    : 'bg-white dark:bg-[#141416] text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-white/10'
                 }`}
               >
                 {opt.label}
@@ -755,7 +758,7 @@ export default function AdminPage() {
           </div>
 
           {filteredFeedback.length === 0 ? (
-            <div className="rounded-[22px] bg-white border border-slate-200/80 p-8 text-center text-xs text-slate-400">
+            <div className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-8 text-center text-xs text-slate-400">
               No hay reportes en este filtro todavía.
             </div>
           ) : (
@@ -763,7 +766,7 @@ export default function AdminPage() {
               {filteredFeedback.map((fb) => (
                 <div
                   key={fb.id}
-                  className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-2.5"
+                  className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1">
@@ -771,10 +774,10 @@ export default function AdminPage() {
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             fb.kind === 'bug'
-                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30'
                               : fb.kind === 'suggestion'
-                              ? 'bg-sky-50 text-sky-700 border border-sky-200'
-                              : 'bg-slate-100 text-slate-600'
+                              ? 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30'
+                              : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-zinc-300'
                           }`}
                         >
                           {fb.kind === 'bug'
@@ -784,13 +787,13 @@ export default function AdminPage() {
                             : 'Otro'}
                         </span>
                         {fb.app_version && (
-                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-[10px] font-bold text-slate-600 dark:text-zinc-300">
                             v{fb.app_version}
                           </span>
                         )}
                         <span className="text-[10px] text-slate-400">{fb.platform}</span>
                       </div>
-                      <h3 className="text-sm font-extrabold text-slate-900">{fb.title}</h3>
+                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{fb.title}</h3>
                     </div>
                     <button
                       type="button"
@@ -812,12 +815,12 @@ export default function AdminPage() {
                     </button>
                   </div>
 
-                  <p className="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-zinc-300 whitespace-pre-wrap leading-relaxed">
                     {fb.message}
                   </p>
 
                   {fb.contact && (
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-slate-500 dark:text-zinc-400">
                       <strong>Contacto:</strong> {fb.contact}
                     </div>
                   )}
@@ -864,8 +867,8 @@ export default function AdminPage() {
                               ? 'bg-emerald-600 text-white border-transparent'
                               : st.id === 'in_progress'
                               ? 'bg-amber-500 text-white border-transparent'
-                              : 'bg-slate-800 text-white border-transparent'
-                            : 'bg-slate-50 text-slate-500 border-slate-200'
+                              : 'bg-[var(--acc-primary)] text-[var(--acc-on-primary)] border-transparent'
+                            : 'bg-slate-50 dark:bg-[#1C1C20] text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-white/10'
                         }`}
                       >
                         {st.label}
@@ -881,7 +884,7 @@ export default function AdminPage() {
                         setFeedbackNotes((prev) => ({ ...prev, [fb.id]: e.target.value }))
                       }
                       placeholder="Nota interna..."
-                      className="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                      className="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
                     />
                     <button
                       type="button"
@@ -891,7 +894,7 @@ export default function AdminPage() {
                         });
                         showToast('Nota guardada', 'success');
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold"
+                      className="px-3 py-1.5 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-[11px] font-bold"
                     >
                       Guardar
                     </button>
@@ -906,9 +909,9 @@ export default function AdminPage() {
       {/* ===== TAB 3: APOYO AL CREADOR EN VIVO ===== */}
       {tab === 'apoyo' && (
         <form onSubmit={handleSaveSupport} className="space-y-4">
-          <section className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-3">
-            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 flex items-center gap-1.5">
-              <Heart className="w-3.5 h-3.5 text-emerald-600" />
+          <section className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-3">
+            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
+              <Heart className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Meta en vivo</span>
             </h2>
             <input
@@ -916,7 +919,7 @@ export default function AdminPage() {
               value={goalTitle}
               onChange={(e) => setGoalTitle(e.target.value)}
               placeholder="Título de la meta"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-900 dark:text-white"
             />
             <div className="grid grid-cols-2 gap-2">
               <div>
@@ -927,7 +930,7 @@ export default function AdminPage() {
                   min="0"
                   value={goalCurrent}
                   onChange={(e) => setGoalCurrent(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold tabular-nums"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-900 dark:text-white tabular-nums"
                 />
               </div>
               <div>
@@ -938,18 +941,18 @@ export default function AdminPage() {
                   min="1"
                   value={goalTarget}
                   onChange={(e) => setGoalTarget(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold tabular-nums"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-900 dark:text-white tabular-nums"
                 />
               </div>
             </div>
             <div className="space-y-1">
-              <div className="flex justify-between text-[11px] font-bold text-slate-600">
+              <div className="flex justify-between text-[11px] font-bold text-slate-600 dark:text-zinc-300">
                 <span>
                   ${goalCurrent || 0} / ${goalTarget || 25} USD
                 </span>
                 <span>{supportPct}%</span>
               </div>
-              <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-2 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[var(--acc-primary)] transition-all"
                   style={{ width: `${supportPct}%` }}
@@ -958,9 +961,9 @@ export default function AdminPage() {
             </div>
           </section>
 
-          <section className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-3">
+          <section className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
+              <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
                 Métodos de apoyo
               </h2>
               <button
@@ -978,7 +981,7 @@ export default function AdminPage() {
                     },
                   ])
                 }
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-[10px] font-bold text-slate-700"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/10 text-[10px] font-bold text-slate-700 dark:text-zinc-200"
               >
                 <Plus className="w-3 h-3" />
                 <span>Añadir</span>
@@ -989,7 +992,7 @@ export default function AdminPage() {
               {supportMethods.map((m, idx) => (
                 <div
                   key={`${m.id}-${idx}`}
-                  className="rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-2"
+                  className="rounded-2xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 p-3 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <input
@@ -1001,7 +1004,7 @@ export default function AdminPage() {
                         )
                       }
                       placeholder="Nombre (ej. Binance Pay ID)"
-                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold"
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-900 dark:text-white"
                     />
                     <button
                       type="button"
@@ -1023,7 +1026,7 @@ export default function AdminPage() {
                         )
                       }
                       placeholder="Etiqueta"
-                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
                     />
                     <StyledSelect
                       title="Acción"
@@ -1035,7 +1038,7 @@ export default function AdminPage() {
                           )
                         )
                       }
-                      triggerClassName="bg-white py-1.5"
+                      triggerClassName="bg-white dark:bg-[#141416] py-1.5"
                       options={[
                         { value: 'copy', label: 'Copiar texto' },
                         { value: 'link', label: 'Abrir enlace' },
@@ -1051,7 +1054,7 @@ export default function AdminPage() {
                       )
                     }
                     placeholder="Descripción corta"
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
                   />
                   <input
                     type="text"
@@ -1062,7 +1065,7 @@ export default function AdminPage() {
                       )
                     }
                     placeholder="Dirección, ID o enlace HTTPS (vacío = Próximamente)"
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#141416] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white"
                   />
                 </div>
               ))}
@@ -1082,9 +1085,9 @@ export default function AdminPage() {
       {/* ===== TAB 4: SISTEMA (Salud + Push tasas + Flags) ===== */}
       {tab === 'sistema' && (
         <div className="space-y-4">
-          <section className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-3">
+          <section className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 flex items-center gap-1.5">
+              <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5" />
                 <span>Salud en vivo</span>
               </h2>
@@ -1092,18 +1095,18 @@ export default function AdminPage() {
                 type="button"
                 disabled={healthBusy}
                 onClick={handleCheckHealth}
-                className="px-3 py-1 rounded-full bg-slate-100 text-[10px] font-bold text-slate-700"
+                className="px-3 py-1 rounded-full bg-slate-100 dark:bg-white/10 text-[10px] font-bold text-slate-700 dark:text-zinc-200"
               >
                 {healthBusy ? 'Probando...' : 'Comprobar salud'}
               </button>
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500">Base de datos nube</span>
+              <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-white/5">
+                <span className="text-slate-500 dark:text-zinc-400">Base de datos nube</span>
                 <span className="font-bold">
                   {sbHealth ? (
-                    <span className={sbHealth.ok ? 'text-emerald-600' : 'text-rose-500'}>
+                    <span className={sbHealth.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}>
                       {sbHealth.ok ? `OK (${sbHealth.latencyMs} ms)` : 'Error'}
                     </span>
                   ) : (
@@ -1111,11 +1114,11 @@ export default function AdminPage() {
                   )}
                 </span>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500">APIs de tasas (USD/EUR/USDT)</span>
+              <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-white/5">
+                <span className="text-slate-500 dark:text-zinc-400">APIs de tasas (USD/EUR/USDT)</span>
                 <span className="font-bold">
                   {ratesHealth ? (
-                    <span className={ratesHealth.ok ? 'text-emerald-600' : 'text-amber-600'}>
+                    <span className={ratesHealth.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
                       {ratesHealth.ok
                         ? `OK · $${ratesHealth.usd.toFixed(2)}`
                         : 'Fallback local'}
@@ -1126,8 +1129,8 @@ export default function AdminPage() {
                 </span>
               </div>
               <div className="flex items-center justify-between py-1">
-                <span className="text-slate-500">Último cron tasas (6h)</span>
-                <span className="font-bold text-slate-700 text-right">
+                <span className="text-slate-500 dark:text-zinc-400">Último cron tasas (6h)</span>
+                <span className="font-bold text-slate-700 dark:text-zinc-200 text-right">
                   {stats?.last_rates_cron_run
                     ? `${stats.last_rates_cron_run.status} · ${new Date(
                         stats.last_rates_cron_run.started_at
@@ -1158,35 +1161,41 @@ export default function AdminPage() {
 
           <form
             onSubmit={handleSaveSystem}
-            className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-3"
+            className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-3"
           >
-            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 flex items-center gap-1.5">
+            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
               <Sliders className="w-3.5 h-3.5" />
               <span>Interruptores remotos</span>
             </h2>
 
-            <label className="flex items-center justify-between text-xs font-semibold text-slate-800 py-1">
+            <div
+              onClick={() => setAssistantEnabled((v) => !v)}
+              className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-800 dark:text-zinc-200 py-1 cursor-pointer"
+            >
               <span>Asistente financiero habilitado</span>
-              <input
-                type="checkbox"
+              <ToggleSwitch
+                size="sm"
                 checked={assistantEnabled}
-                onChange={(e) => setAssistantEnabled(e.target.checked)}
-                className="accent-[var(--acc-primary)] w-4 h-4"
+                onChange={setAssistantEnabled}
+                ariaLabel="Asistente financiero habilitado"
               />
-            </label>
+            </div>
 
-            <label className="flex items-center justify-between text-xs font-semibold text-slate-800 py-1">
+            <div
+              onClick={() => setAssistantAdminOnly((v) => !v)}
+              className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-800 dark:text-zinc-200 py-1 cursor-pointer"
+            >
               <span>Asistente solo para administrador</span>
-              <input
-                type="checkbox"
+              <ToggleSwitch
+                size="sm"
                 checked={assistantAdminOnly}
-                onChange={(e) => setAssistantAdminOnly(e.target.checked)}
-                className="accent-[var(--acc-primary)] w-4 h-4"
+                onChange={setAssistantAdminOnly}
+                ariaLabel="Asistente solo para administrador"
               />
-            </label>
+            </div>
 
             <div className="space-y-1 pt-1">
-              <label className="text-[11px] font-bold text-slate-500">
+              <label className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">
                 Versión mínima obligatoria (vacío = sin bloqueo)
               </label>
               <input
@@ -1194,26 +1203,29 @@ export default function AdminPage() {
                 value={minVersion}
                 onChange={(e) => setMinVersion(e.target.value)}
                 placeholder="Ej. 7.0.0"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
               />
             </div>
 
-            <label className="flex items-center justify-between text-xs font-semibold text-rose-700 pt-2">
+            <div
+              onClick={() => setMaintenanceMode((v) => !v)}
+              className="flex items-center justify-between gap-3 text-xs font-semibold text-rose-700 dark:text-rose-400 pt-2 cursor-pointer"
+            >
               <span>Modo mantenimiento</span>
-              <input
-                type="checkbox"
+              <ToggleSwitch
+                size="sm"
                 checked={maintenanceMode}
-                onChange={(e) => setMaintenanceMode(e.target.checked)}
-                className="accent-rose-600 w-4 h-4"
+                onChange={setMaintenanceMode}
+                ariaLabel="Modo mantenimiento"
               />
-            </label>
+            </div>
 
             <textarea
               rows={2}
               value={maintenanceMsg}
               onChange={(e) => setMaintenanceMsg(e.target.value)}
               placeholder="Mensaje de mantenimiento para los usuarios..."
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
             />
 
             {remoteCfg?.updated_at && (
@@ -1238,10 +1250,10 @@ export default function AdminPage() {
         <div className="space-y-4">
           <form
             onSubmit={handlePublishOrUpdateRelease}
-            className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-3"
+            className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 flex items-center gap-1.5">
+              <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Download className="w-3.5 h-3.5" />
                 <span>{editingReleaseId ? 'Editar versión' : 'Publicar nueva versión'}</span>
               </h2>
@@ -1261,15 +1273,15 @@ export default function AdminPage() {
                 required
                 value={relVersion}
                 onChange={(e) => setRelVersion(e.target.value)}
-                placeholder="Versión (ej. 7.5.0)"
-                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                placeholder="Versión (ej. 8.0.1)"
+                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
               />
               <input
                 type="text"
                 value={relTitle}
                 onChange={(e) => setRelTitle(e.target.value)}
-                placeholder="Título (ej. Finance v7.5)"
-                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                placeholder="Título (ej. Finanshin v8.0.1)"
+                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
               />
             </div>
             <input
@@ -1278,31 +1290,34 @@ export default function AdminPage() {
               value={relUrl}
               onChange={(e) => setRelUrl(e.target.value)}
               placeholder="URL HTTPS del APK"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
             />
             <input
               type="text"
               value={relName}
               onChange={(e) => setRelName(e.target.value)}
-              placeholder="Nombre del archivo (ej. Finance-v7.5.apk)"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              placeholder="Nombre del archivo (ej. Finanshin-v8.0.1.apk)"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
             />
             <textarea
               rows={3}
               value={relNotes}
               onChange={(e) => setRelNotes(e.target.value)}
               placeholder="Novedades públicas (una por línea con - )"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
             />
-            <label className="flex items-center gap-2 text-xs text-slate-700">
-              <input
-                type="checkbox"
-                checked={relMandatory}
-                onChange={(e) => setRelMandatory(e.target.checked)}
-                className="accent-[var(--acc-primary)]"
-              />
+            <div
+              onClick={() => setRelMandatory((v) => !v)}
+              className="flex items-center justify-between gap-3 text-xs text-slate-700 dark:text-zinc-300 cursor-pointer py-1"
+            >
               <span>Marcar como actualización recomendada/obligatoria</span>
-            </label>
+              <ToggleSwitch
+                size="sm"
+                checked={relMandatory}
+                onChange={setRelMandatory}
+                ariaLabel="Marcar como actualización recomendada/obligatoria"
+              />
+            </div>
             <button
               type="submit"
               className="w-full py-2.5 rounded-xl bg-[var(--acc-primary)] text-[var(--acc-on-primary)] text-xs font-bold"
@@ -1311,7 +1326,7 @@ export default function AdminPage() {
             </button>
           </form>
 
-          <div className="rounded-[22px] bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+          <div className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
             {releases.length === 0 ? (
               <div className="p-5 text-center text-xs text-slate-400">
                 No hay versiones registradas en Supabase.
@@ -1320,7 +1335,7 @@ export default function AdminPage() {
               releases.map((rel) => (
                 <div key={rel.id} className="p-3.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-slate-900">
+                    <div className="text-xs font-extrabold text-slate-900 dark:text-white">
                       {rel.title}{' '}
                       <span className="text-slate-400 font-semibold">v{rel.version}</span>
                     </div>
@@ -1338,7 +1353,7 @@ export default function AdminPage() {
                         setRelNotes(rel.notes);
                         setRelMandatory(rel.is_mandatory);
                       }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -1350,8 +1365,8 @@ export default function AdminPage() {
                       }}
                       className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
                         rel.is_active
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-slate-100 text-slate-500'
+                          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
+                          : 'bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-zinc-400'
                       }`}
                     >
                       {rel.is_active ? 'Activa' : 'Oculta'}
@@ -1369,10 +1384,10 @@ export default function AdminPage() {
         <div className="space-y-4">
           <form
             onSubmit={handleCreateOrUpdateAnnouncement}
-            className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-3"
+            className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 flex items-center gap-1.5">
+              <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Bell className="w-3.5 h-3.5" />
                 <span>{editingAnnId ? 'Editar aviso' : 'Enviar aviso a los usuarios'}</span>
               </h2>
@@ -1388,7 +1403,7 @@ export default function AdminPage() {
               value={annTitle}
               onChange={(e) => setAnnTitle(e.target.value)}
               placeholder="Título del aviso"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
             />
             <textarea
               rows={3}
@@ -1396,14 +1411,14 @@ export default function AdminPage() {
               value={annMsg}
               onChange={(e) => setAnnMsg(e.target.value)}
               placeholder="Mensaje corto (aparece en Inicio)"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
             />
             <div className="grid grid-cols-2 gap-2">
               <StyledSelect
                 title="Tipo de aviso"
                 value={annKind}
                 onChange={(val) => setAnnKind(val as 'info' | 'update' | 'warning')}
-                triggerClassName="bg-slate-50"
+                triggerClassName="bg-slate-50 dark:bg-[#1C1C20]"
                 options={[
                   { value: 'info', label: 'Información' },
                   { value: 'update', label: 'Actualización' },
@@ -1414,7 +1429,7 @@ export default function AdminPage() {
                 title="Expiración"
                 value={annExpiry}
                 onChange={setAnnExpiry}
-                triggerClassName="bg-slate-50"
+                triggerClassName="bg-slate-50 dark:bg-[#1C1C20]"
                 options={[
                   ...(editingAnnId ? [{ value: 'keep', label: 'Mantener actual' }] : []),
                   { value: 'none', label: 'Sin expiración' },
@@ -1430,7 +1445,7 @@ export default function AdminPage() {
               value={annTargetVer}
               onChange={(e) => setAnnTargetVer(e.target.value)}
               placeholder="Solo hasta versión (opcional, ej. 7.2 para desactualizados)"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
             />
             <button
               type="submit"
@@ -1440,7 +1455,7 @@ export default function AdminPage() {
             </button>
           </form>
 
-          <div className="rounded-[22px] bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+          <div className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
             {announcements.length === 0 ? (
               <div className="p-5 text-center text-xs text-slate-400">
                 No hay avisos publicados.
@@ -1450,11 +1465,11 @@ export default function AdminPage() {
                 <div key={a.id} className="p-3.5 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-slate-900">{a.title}</div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{a.message}</p>
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-white">{a.title}</div>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">{a.message}</p>
                       <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px] text-slate-400">
                         {a.target_max_version && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-bold">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
                             ≤ v{a.target_max_version}
                           </span>
                         )}
@@ -1476,7 +1491,7 @@ export default function AdminPage() {
                           setAnnExpiry('keep');
                           setAnnTargetVer(a.target_max_version || '');
                         }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -1488,8 +1503,8 @@ export default function AdminPage() {
                         }}
                         className={`px-2 py-1 rounded-full text-[10px] font-bold ${
                           a.active
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-slate-100 text-slate-500'
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-zinc-400'
                         }`}
                       >
                         {a.active ? 'Activo' : 'Off'}
@@ -1526,13 +1541,13 @@ export default function AdminPage() {
         <div className="space-y-4">
           <form
             onSubmit={handleSendNotification}
-            className="rounded-[22px] bg-white border border-slate-200/80 p-4 space-y-3"
+            className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 p-4 space-y-3"
           >
-            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 flex items-center gap-1.5">
+            <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
               <BellRing className="w-3.5 h-3.5" />
               <span>Enviar notificación a los usuarios</span>
             </h2>
-            <p className="text-[11px] text-slate-500 leading-snug">
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug">
               Push instantáneo FCM (independiente de la tasa de 6 horas).
             </p>
             <input
@@ -1542,7 +1557,7 @@ export default function AdminPage() {
               value={notifTitle}
               onChange={(e) => setNotifTitle(e.target.value)}
               placeholder="Título de la notificación"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
             />
             <textarea
               rows={3}
@@ -1551,13 +1566,13 @@ export default function AdminPage() {
               value={notifBody}
               onChange={(e) => setNotifBody(e.target.value)}
               placeholder="Mensaje que verán los usuarios en su teléfono"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
             />
             <StyledSelect
               title="Tipo de notificación"
               value={notifKind}
               onChange={(val) => setNotifKind(val as 'general' | 'update' | 'alert')}
-              triggerClassName="bg-slate-50"
+              triggerClassName="bg-slate-50 dark:bg-[#1C1C20]"
               options={[
                 { value: 'general', label: 'General' },
                 { value: 'update', label: 'Actualización' },
@@ -1569,7 +1584,7 @@ export default function AdminPage() {
               value={notifTargetVer}
               onChange={(e) => setNotifTargetVer(e.target.value)}
               placeholder="Solo hasta versión (opcional, ej. 7.2 para push local/in-app)"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
             />
             <div className="space-y-2 pt-1">
               <button
@@ -1583,14 +1598,14 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={handlePreviewNotification}
-                className="w-full py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold"
+                className="w-full py-2 rounded-xl bg-slate-50 dark:bg-[#1C1C20] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 text-xs font-bold"
               >
                 Probar en este teléfono
               </button>
             </div>
           </form>
 
-          <div className="rounded-[22px] bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+          <div className="rounded-[22px] bg-white dark:bg-[#141416] border border-slate-200/80 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5 overflow-hidden">
             {notifications.length === 0 ? (
               <div className="p-5 text-center text-xs text-slate-400">
                 Aún no has enviado notificaciones.
@@ -1600,8 +1615,8 @@ export default function AdminPage() {
                 <div key={n.id} className="p-3.5 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-slate-900">{n.title}</div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{n.body}</p>
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-white">{n.title}</div>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">{n.body}</p>
                       <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-slate-400 mt-1">
                         <span>
                           {new Date(n.created_at).toLocaleString('es-VE', {
@@ -1619,7 +1634,7 @@ export default function AdminPage() {
                             : 'General'}
                         </span>
                         {n.target_max_version && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-bold">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
                             ≤ v{n.target_max_version}
                           </span>
                         )}
@@ -1634,8 +1649,8 @@ export default function AdminPage() {
                         }}
                         className={`px-2 py-1 rounded-full text-[10px] font-bold ${
                           n.active
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-slate-100 text-slate-500'
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-zinc-400'
                         }`}
                       >
                         {n.active ? 'Activa' : 'Pausada'}

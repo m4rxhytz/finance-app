@@ -393,7 +393,7 @@ export default function InicioPage() {
         target: 'asistente',
         title: 'Asistente financiero',
         description:
-          'Acceso directo al asistente inteligente de Finance (próximamente disponible).',
+          'Acceso directo al asistente inteligente de Finanshin (próximamente disponible).',
         padding: 6,
         radius: 999,
       },
@@ -474,7 +474,7 @@ export default function InicioPage() {
         target: 'nav-tabs',
         title: 'Barra de navegación',
         description:
-          'Muévete rápido entre Inicio, Presupuestos y el Menú completo con todas las herramientas de Finance.',
+          'Muévete rápido entre Inicio, Presupuestos y el Menú completo con todas las herramientas de Finanshin.',
         padding: 4,
         radius: 18,
       },
@@ -758,10 +758,10 @@ export default function InicioPage() {
           <div
             className={`rounded-2xl border p-3.5 flex items-start justify-between gap-2.5 text-xs ${
               visibleAnnouncement.kind === 'warning'
-                ? 'bg-amber-50 border-amber-200 text-amber-900'
+                ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200'
                 : visibleAnnouncement.kind === 'update'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-white border-slate-200/80 text-slate-800 shadow-sm'
+                ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
+                : 'bg-white dark:bg-[#141416] border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-zinc-100 shadow-sm'
             }`}
           >
             <div className="min-w-0">

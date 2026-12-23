@@ -9,7 +9,6 @@ import {
   ChevronLeft,
   Copy,
   Delete,
-  HelpCircle,
   MoreHorizontal,
   PlusCircle,
   RefreshCw,
@@ -268,11 +267,11 @@ export default function CalculadoraPage() {
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
-            className="w-8 h-8 rounded-full border border-slate-300 dark:border-white/25 flex items-center justify-center text-slate-700 dark:text-white"
+            className="w-9 h-9 rounded-full bg-white dark:bg-[#18181B] border border-slate-200/90 dark:border-white/15 shadow-sm flex items-center justify-center text-slate-900 dark:text-white active:scale-95 transition"
             title="Ayuda de Calculadora"
             aria-label="Ayuda"
           >
-            <HelpCircle className="w-4 h-4" />
+            <span className="text-[16px] font-black leading-none select-none">?</span>
           </button>
           <button
             type="button"
