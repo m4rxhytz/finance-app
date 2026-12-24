@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export const GITHUB_REPO = 'm4rxhytz/finance-app';
-export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.financeve.app';
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.Finanshin.app';
 const FALLBACK_VERSION = '8.0.1';
 
 export interface DownloadProgressEvent {

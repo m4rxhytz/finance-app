@@ -48,6 +48,7 @@ android {
         }
         play {
             dimension "store"
+            applicationId "com.Finanshin.app"
             buildConfigField "boolean", "IS_PLAY_STORE", "true"
         }
     }
