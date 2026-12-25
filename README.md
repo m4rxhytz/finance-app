@@ -82,3 +82,8 @@ Todas las APKs compiladas se encuentran en la pestaña **Releases** de este repo
 | Finanzas Beta 2 | `v0.3-beta2` | 47 logos oficiales de bancos/billeteras, alertas estilizadas, semicírculo corregido, calendario y exportación CSV nativa. |
 | Finanzas Beta 1 | `v0.2-beta1` | Versión separada con ajustes de balance, calculadora desplegable, categorías e iconos vectoriales. |
 | Finanzas Beta | `v0.1-beta` | Primera compilación de prueba en Android. |
+
+## Contribuidores
+
+- **[@m4rxhytz](https://github.com/m4rxhytz)** — Creador y mantenedor de Finanshin.
+- **Antigravity (Google DeepMind)** — Coautor y asistente de desarrollo IA (arquitectura, interfaz, Android/Capacitor, seguridad y publicación).
